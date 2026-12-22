@@ -130,9 +130,12 @@ var SEL = {
   totalSupply: "0x18160ddd", usernames: "0x136dd963", ownerOf: "0x6352211e",
   cawBalanceOf: "0x532f3a34", balanceOf: "0x70a08231", allowance: "0xdd62ed3e",
   approve: "0x095ea7b3", getApproved: "0x081812fc", isApprovedForAll: "0xe985e9c5",
-  list: "0x50fd7367", cancel: "0x40e58ee5", updatePrice: "0x82367b2d",
+  list: "0x50fd7367", cancel: "0x40e58ee5", cancelStale: "0xe333b097",
+  updatePrice: "0x82367b2d",
   buy: "0xd96a094a", buyWithMaxPrice: "0xacf391e8", listingOf: "0xe3404981",
-  getListings: "0xc4b04518", totalListings: "0xc78b616c", feeBps: "0x24a9d853"
+  listingDetails: "0x3b418004",
+  getListings: "0xc4b04518", totalListings: "0xc78b616c", feeBps: "0x24a9d853",
+  marketCawName: "0xaaa8bc6e", marketQcaw: "0x5633e9be"
 };
 var BATCH_IDS = 120;
 var PAGE_SIZE = 100;
@@ -157,6 +160,9 @@ var STR = {
     sortAlpha: "Digit-first / alphabetical", sortLength: "Length", sortNewest: "Newest / token ID",
     sortPriceLow: "Price: low to high", sortPriceHigh: "Price: high to low",
     notListed: "Not listed", list: "List", updatePrice: "Update price", cancel: "Cancel", buy: "Buy",
+    cancelStale: "Clear stale listing", staleListing: "Stale / expired listing",
+    expires: function(t){ return "expires " + t; }, expired: "expired",
+    invalidMarketplace: "The configured marketplace contract does not match the expected fee-free CawName/qCAW contract. Aborting.",
     pricePh: "Price in qCAW", connect: "Connect wallet", connected: "Connected",
     noWallet: "No injected wallet was found. Open this page in a wallet browser.",
     wrongChain: "Switch your wallet to QL1 (chain ID 766).",
@@ -168,10 +174,12 @@ var STR = {
     approveQcaw: "Approve the exact qCAW price in your wallet…",
     sending: "Confirm in your wallet…", waiting: "Transaction sent. Waiting for confirmation…",
     doneList: "Listed.", doneUpdate: "Price updated.", doneCancel: "Listing cancelled.", doneBuy: "Purchased.",
+    doneCancelStale: "Stale listing cleared.",
     failedTx: "The transaction failed or was rejected.",
-    confirmList: function(name, price, dep){ return "List " + name + " for " + price + " qCAW?\nMarketplace fee: 0. You receive the full price.\nDeposited qCAW inside the name (" + dep + " qCAW) will move to the buyer with the NFT."; },
-    confirmUpdate: function(name, price, dep){ return "Update " + name + " to " + price + " qCAW?\nMarketplace fee: 0.\nDeposited qCAW inside the name (" + dep + " qCAW) will move to the buyer with the NFT."; },
+    confirmList: function(name, price, dep){ return "List " + name + " for " + price + " qCAW?\nMarketplace fee: 0. You receive the full price. The listing expires after 30 days.\nDeposited qCAW inside the name (" + dep + " qCAW) will move to the buyer with the NFT."; },
+    confirmUpdate: function(name, price, dep){ return "Update " + name + " to " + price + " qCAW?\nMarketplace fee: 0. This also extends the listing by 30 days.\nDeposited qCAW inside the name (" + dep + " qCAW) will move to the buyer with the NFT."; },
     confirmCancel: function(name){ return "Cancel the listing for " + name + "?"; },
+    confirmCancelStale: function(name){ return "Clear the stale/expired listing for " + name + "?"; },
     confirmBuy: function(name, price, dep){ return "Buy " + name + " for " + price + " qCAW?\nMarketplace fee: 0. The seller receives the full price.\nDeposited qCAW inside the name (" + dep + " qCAW) will move to you with the NFT."; },
     more: "Show more",
     foot: 'CawName: <code>' + CAWNAME + '</code> · qCAW: <code>' + QCAW + '</code> (QL1, chain ID 766). A name is fixed at mint and never changes; name #N is stored at position N−1 of the contract\u2019s public name list. Developed by the community.'
@@ -193,6 +201,9 @@ var STR = {
     sortAlpha: "数字優先・アルファベット順", sortLength: "文字数順", sortNewest: "新しい順・トークンID順",
     sortPriceLow: "価格の安い順", sortPriceHigh: "価格の高い順",
     notListed: "未出品", list: "出品", updatePrice: "価格変更", cancel: "取消", buy: "購入",
+    cancelStale: "古い出品を消す", staleListing: "期限切れ・無効な出品",
+    expires: function(t){ return "期限 " + t; }, expired: "期限切れ",
+    invalidMarketplace: "設定されたマーケットプレイス契約が、想定する手数料無料のCawName／qCAW契約と一致しません。中止します。",
     pricePh: "価格（qCAW）", connect: "ウォレット接続", connected: "接続済み",
     noWallet: "ウォレットが見つかりません。ウォレットのブラウザで開いてください。",
     wrongChain: "ウォレットをQL1（チェーンID 766）へ切り替えてください。",
@@ -204,10 +215,12 @@ var STR = {
     approveQcaw: "ウォレットで、価格ちょうどのqCAW承認をしてください…",
     sending: "ウォレットで確認してください…", waiting: "送信しました。確定を待っています…",
     doneList: "出品しました。", doneUpdate: "価格を変更しました。", doneCancel: "出品を取り消しました。", doneBuy: "購入しました。",
+    doneCancelStale: "古い出品を消しました。",
     failedTx: "取引に失敗したか、拒否されました。",
-    confirmList: function(name, price, dep){ return name + "を" + price + " qCAWで出品しますか。\n手数料は無料で、売却代金は全額入ります。\n名前の中の預け入れqCAW（" + dep + " qCAW）はNFTと一緒に買い手へ移ります。"; },
-    confirmUpdate: function(name, price, dep){ return name + "の価格を" + price + " qCAWへ変更しますか。\n手数料は無料です。\n名前の中の預け入れqCAW（" + dep + " qCAW）はNFTと一緒に買い手へ移ります。"; },
+    confirmList: function(name, price, dep){ return name + "を" + price + " qCAWで出品しますか。\n手数料は無料で、売却代金は全額入ります。出品期限は30日です。\n名前の中の預け入れqCAW（" + dep + " qCAW）はNFTと一緒に買い手へ移ります。"; },
+    confirmUpdate: function(name, price, dep){ return name + "の価格を" + price + " qCAWへ変更しますか。\n手数料は無料です。出品期限も30日延長されます。\n名前の中の預け入れqCAW（" + dep + " qCAW）はNFTと一緒に買い手へ移ります。"; },
     confirmCancel: function(name){ return name + "の出品を取り消しますか。"; },
+    confirmCancelStale: function(name){ return name + "の期限切れ・無効な出品を消しますか。"; },
     confirmBuy: function(name, price, dep){ return name + "を" + price + " qCAWで購入しますか。\n手数料は無料で、売却代金は全額、売り手に入ります。\n名前の中の預け入れqCAW（" + dep + " qCAW）はNFTと一緒に移ります。"; },
     more: "もっと見る",
     foot: 'CawName：<code>' + CAWNAME + '</code> · qCAW：<code>' + QCAW + '</code>（QL1、チェーンID 766）。名前は発行時に固定され、変わりません。名前 #N はコントラクトの公開名前リストの N−1 番目に記録されています。コミュニティによる開発です。'
@@ -306,18 +319,21 @@ function wordsOf(hex){
   return out;
 }
 function decodeListing(hex){
+  // listingDetails: (seller, price, expiresAt, active)
   var w = wordsOf(hex);
-  if (w.length < 3) return { seller: null, price: 0n, active: false };
+  if (w.length < 4) return { seller: null, price: 0n, expiresAt: 0, active: false };
   return {
     seller: "0x" + w[0].slice(-40).toLowerCase(),
     price: BigInt("0x" + w[1]),
-    active: BigInt("0x" + w[2]) !== 0n
+    expiresAt: Number(BigInt("0x" + w[2])),
+    active: BigInt("0x" + w[3]) !== 0n
   };
 }
 function decodeListings(hex){
+  // getListings: (tokenIds, sellers, prices, expiresAts)
   var w = wordsOf(hex);
-  if (w.length < 3) return [];
-  var offsets = [0, 1, 2].map(function(i){ return Number(BigInt("0x" + w[i])) / 32; });
+  if (w.length < 4) return [];
+  var offsets = [0, 1, 2, 3].map(function(i){ return Number(BigInt("0x" + w[i])) / 32; });
   var arrays = offsets.map(function(off){
     var len = Number(BigInt("0x" + w[off]));
     return w.slice(off + 1, off + 1 + len);
@@ -327,14 +343,36 @@ function decodeListings(hex){
     rows.push({
       id: Number(BigInt("0x" + arrays[0][i])),
       seller: "0x" + arrays[1][i].slice(-40).toLowerCase(),
-      price: BigInt("0x" + arrays[2][i])
+      price: BigInt("0x" + arrays[2][i]),
+      expiresAt: Number(BigInt("0x" + arrays[3][i])),
+      active: true,
+      approved: false
     });
   }
   return rows;
 }
+function listingExpired(listing){
+  return !listing || !listing.expiresAt || listing.expiresAt * 1000 <= Date.now();
+}
+function isLiveListing(row, listing){
+  return !!(listing && listing.active && listing.price > 0n &&
+    !listingExpired(listing) &&
+    listing.seller && row && listing.seller.toLowerCase() === row.owner.toLowerCase() &&
+    listing.approved === true);
+}
+function expiryText(listing){
+  if (!listing || !listing.expiresAt) return "";
+  var d = new Date(listing.expiresAt * 1000);
+  var t = d.toLocaleString(lang === "ja" ? "ja-JP" : "en-GB",
+    { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false });
+  return listingExpired(listing) ? S().expired + " (" + t + ")" : S().expires(t);
+}
 function parseQcaw(text){
-  var t = String(text || "").trim().replace(/,/g, "");
-  if (!/^\d+(\.\d+)?$/.test(t)) return null;
+  var raw = String(text || "").trim();
+  // Plain decimal, or correctly grouped thousands (1,234,567.89).
+  // Malformed grouping such as 1,2,3 is rejected.
+  if (!/^(\d+|\d{1,3}(,\d{3})+)(\.\d+)?$/.test(raw)) return null;
+  var t = raw.replace(/,/g, "");
   var parts = t.split(".");
   var frac = (parts[1] || "");
   if (frac.length > 18) return null;
@@ -429,6 +467,32 @@ function loadListings(){
   }
   return next();
 }
+function verifyListingApprovals(){
+  // Batch-check NFT approval for listed ids only (2 calls per listing).
+  var rows = Array.from(LISTINGS.values());
+  if (!rows.length || !marketConfigured()) return Promise.resolve();
+  var chunks = [];
+  for (var i = 0; i < rows.length; i += 120) chunks.push(rows.slice(i, i + 120));
+  var chain = Promise.resolve();
+  chunks.forEach(function(chunk){
+    chain = chain.then(function(){
+      var calls = [];
+      chunk.forEach(function(r){
+        calls.push({ to: CAWNAME, data: SEL.getApproved + word(r.id) });
+        calls.push({ to: CAWNAME, data: SEL.isApprovedForAll + encAddr(r.seller) + encAddr(MARKETPLACE) });
+      });
+      return callFirst(calls).then(function(res){
+        chunk.forEach(function(r, j){
+          r.approved = decAddr(res[2 * j]).toLowerCase() === MARKETPLACE.toLowerCase() ||
+            decUint(res[2 * j + 1]) !== 0n;
+        });
+      }).catch(function(){
+        chunk.forEach(function(r){ r.approved = false; });
+      });
+    });
+  });
+  return chain;
+}
 function readCache(){
   try {
     var c = JSON.parse(lsGet(CACHE_KEY) || "null");
@@ -455,8 +519,11 @@ function load(force){
       if (seq !== loadSeq) return;
       DATA = parts[0];
       lsSet(CACHE_KEY, JSON.stringify({ at: Date.now(), block: BLOCK, rows: DATA }));
-      buildChips();
-      render();
+      return verifyListingApprovals().then(function(){
+        if (seq !== loadSeq) return;
+        buildChips();
+        render();
+      });
     })
     .catch(function(){
       if (seq !== loadSeq || cached) return;
@@ -508,12 +575,14 @@ function filteredRows(){
     var listing = LISTINGS.get(r.id) || null;
     if (LENF !== null && lenGroup(r.name) !== LENF) return false;
     if (q && r.name.toLowerCase().indexOf(q) === -1) return false;
-    if (SCOPE === "listed" && !listing) return false;
+    if (SCOPE === "listed" && !isLiveListing(r, listing)) return false;
     if (SCOPE === "mine" && (!me || r.owner.toLowerCase() !== me)) return false;
     return true;
   });
   rows.sort(function(a, b){
-    var la = LISTINGS.get(a.id), lb = LISTINGS.get(b.id);
+    var la0 = LISTINGS.get(a.id), lb0 = LISTINGS.get(b.id);
+    var la = isLiveListing(a, la0) ? la0 : null;
+    var lb = isLiveListing(b, lb0) ? lb0 : null;
     if (SORT === "length") {
       var d = Array.from(a.name).length - Array.from(b.name).length;
       return d || cmpName(a, b);
@@ -538,31 +607,50 @@ function rowHtml(r){
   var sellerMine = !!(me && listing && listing.seller.toLowerCase() === me);
   var dep = DEPOSITS.has(r.id) ? DEPOSITS.get(r.id) : null;
   var len = Array.from(r.name).length;
+  var live = isLiveListing(r, listing);
+  var stale = !!(listing && !live);
   var action = "";
   if (marketConfigured() && !BUSY) {
-    if (sellerMine) {
+    if (sellerMine && mine) {
+      // Own live listing, or own expired/approval-revoked listing:
+      // updatePrice revives it (+30 days); cancel removes it.
       action = '<div class="actions"><input id="price-' + r.id + '" inputmode="decimal" autocomplete="off" placeholder="' +
         escapeHtml(s.pricePh) + '" value="' + escapeHtml(rawToInput(listing.price)) + '">' +
         '<button class="act" data-action="update" data-id="' + r.id + '">' + escapeHtml(s.updatePrice) + '</button>' +
         '<button class="act" data-action="cancel" data-id="' + r.id + '">' + escapeHtml(s.cancel) + '</button></div>';
+    } else if (sellerMine && !mine) {
+      // Seller transferred the name away: seller can still cancel.
+      action = '<div class="actions"><button class="act" data-action="cancel" data-id="' + r.id + '">' +
+        escapeHtml(s.cancel) + '</button></div>';
     } else if (mine && !listing) {
       action = '<div class="actions"><input id="price-' + r.id + '" inputmode="decimal" autocomplete="off" placeholder="' +
         escapeHtml(s.pricePh) + '">' +
         '<button class="act primary" data-action="list" data-id="' + r.id + '">' + escapeHtml(s.list) + '</button></div>';
-    } else if (listing && !mine) {
+    } else if (mine && stale) {
+      // Current owner clears someone else's stale listing, then can list.
+      action = '<div class="actions"><button class="act" data-action="cancelStale" data-id="' + r.id + '">' +
+        escapeHtml(s.cancelStale) + '</button></div>';
+    } else if (live && !mine) {
       action = '<div class="actions"><button class="act primary" data-action="buy" data-id="' + r.id + '">' +
         escapeHtml(s.buy) + '</button></div>';
+    } else if (stale) {
+      // Permissionless cleanup of expired/stale listings.
+      action = '<div class="actions"><button class="act" data-action="cancelStale" data-id="' + r.id + '">' +
+        escapeHtml(s.cancelStale) + '</button></div>';
     }
   }
   return '<div class="row"><div class="main">' +
     '<span class="nm">@' + escapeHtml(r.name) + '</span> <span class="id">#' + r.id + ' · ' + escapeHtml(s.chars(len)) + '</span>' +
     '<div class="detail">' + escapeHtml(s.owner) + ' <a href="https://scan.qom.network/address/' + escapeHtml(r.owner) +
       '" target="_blank" rel="noopener">' + escapeHtml(shortAddr(r.owner)) + '</a>' +
-      (listing ? ' · ' + escapeHtml(s.seller) + ' ' + escapeHtml(shortAddr(listing.seller)) : '') + '</div>' +
+      (listing ? ' · ' + escapeHtml(s.seller) + ' ' + escapeHtml(shortAddr(listing.seller)) +
+        ' · ' + escapeHtml(expiryText(listing)) : '') + '</div>' +
     '<div class="detail">' + escapeHtml(s.deposited) + ': ' + escapeHtml(fmtQcaw(dep)) + ' qCAW</div>' +
     '</div><div class="side">' +
-    (listing ? '<div class="price">' + escapeHtml(fmtQcaw(listing.price)) + ' qCAW</div>'
-             : '<div class="notlisted">' + escapeHtml(s.notListed) + '</div>') +
+    (live ? '<div class="price">' + escapeHtml(fmtQcaw(listing.price)) + ' qCAW</div>'
+          : stale ? '<div class="notlisted">' + escapeHtml(s.staleListing) + '<br>' +
+              escapeHtml(fmtQcaw(listing.price)) + ' qCAW</div>'
+          : '<div class="notlisted">' + escapeHtml(s.notListed) + '</div>') +
     action + '</div></div>';
 }
 function render(){
@@ -604,9 +692,12 @@ function setError(msg){ setStatus('<span class="err">' + escapeHtml(msg) + '</sp
 function updateWalletBtn(){
   $("walletBtn").textContent = ACCOUNT ? S().connected + " " + shortAddr(ACCOUNT) : S().connect;
 }
+function chainIdIsQl1(chainId){
+  return parseInt(chainId, 16) === CHAIN_ID;
+}
 function ensureChain(){
   return window.ethereum.request({ method: "eth_chainId" }).then(function(chainId){
-    if (chainId === CHAIN_ID_HEX) return;
+    if (chainIdIsQl1(chainId)) return;
     return window.ethereum.request({
       method: "wallet_switchEthereumChain",
       params: [{ chainId: CHAIN_ID_HEX }]
@@ -625,6 +716,27 @@ function ensureChain(){
       }
       throw e;
     });
+  }).then(function(){
+    // Re-read after any switch/add: abort unless actually on QL1 (766).
+    return window.ethereum.request({ method: "eth_chainId" });
+  }).then(function(chainId){
+    if (!chainIdIsQl1(chainId)) throw new Error(S().wrongChain);
+  });
+}
+var marketplaceVerifiedFor = null;
+function verifyMarketplace(){
+  if (marketplaceVerifiedFor === MARKETPLACE.toLowerCase()) return Promise.resolve();
+  return callFirst([
+    { to: MARKETPLACE, data: SEL.feeBps },
+    { to: MARKETPLACE, data: SEL.marketCawName },
+    { to: MARKETPLACE, data: SEL.marketQcaw }
+  ]).then(function(res){
+    if (decUint(res[0]) !== 0n ||
+        decAddr(res[1]).toLowerCase() !== CAWNAME.toLowerCase() ||
+        decAddr(res[2]).toLowerCase() !== QCAW.toLowerCase()) {
+      throw new Error(S().invalidMarketplace);
+    }
+    marketplaceVerifiedFor = MARKETPLACE.toLowerCase();
   });
 }
 function connectWallet(){
@@ -684,10 +796,28 @@ function freshState(id){
   return callFirst([
     { to: CAWNAME, data: SEL.ownerOf + word(id) },
     { to: CAWNAME, data: SEL.cawBalanceOf + word(id) },
-    { to: MARKETPLACE, data: SEL.listingOf + word(id) }
+    { to: MARKETPLACE, data: SEL.listingDetails + word(id) }
   ]).then(function(res){
-    return { owner: decAddr(res[0]), deposit: decUint(res[1]), listing: decodeListing(res[2]) };
+    var state = { owner: decAddr(res[0]), deposit: decUint(res[1]), listing: decodeListing(res[2]) };
+    state.listing.approved = false;
+    if (!state.listing.active || !state.listing.seller) return state;
+    return callFirst([
+      { to: CAWNAME, data: SEL.getApproved + word(id) },
+      { to: CAWNAME, data: SEL.isApprovedForAll + encAddr(state.listing.seller) + encAddr(MARKETPLACE) }
+    ]).then(function(res2){
+      state.listing.approved =
+        decAddr(res2[0]).toLowerCase() === MARKETPLACE.toLowerCase() ||
+        decUint(res2[1]) !== 0n;
+      return state;
+    });
   });
+}
+function freshIsLive(state){
+  return isLiveListing({ owner: state.owner }, state.listing);
+}
+function freshIsStale(state){
+  var l = state.listing;
+  return !!(l && l.active && !freshIsLive(state));
 }
 function ensureNftApproval(id){
   return callFirst([
@@ -725,14 +855,19 @@ function doAction(kind, id){
   BUSY = true;
   render();
   var connect = ACCOUNT ? ensureChain() : connectWallet();
-  connect.then(function(){ return freshState(id); }).then(function(fresh){
+  connect.then(function(){ return verifyMarketplace(); })
+    .then(function(){ return freshState(id); }).then(function(fresh){
     var me = ACCOUNT.toLowerCase();
     var listing = fresh.listing;
     if (kind === "list" && (fresh.owner !== me || listing.active)) throw new Error(S().stale);
-    if ((kind === "update" || kind === "cancel") &&
+    if (kind === "update" &&
         (!listing.active || listing.seller !== me || fresh.owner !== me)) throw new Error(S().stale);
+    // Seller may cancel even after transferring the name away.
+    if (kind === "cancel" && (!listing.active || listing.seller !== me)) throw new Error(S().stale);
+    // Anyone (incl. current owner) may clear an expired/stale listing.
+    if (kind === "cancelStale" && !freshIsStale(fresh)) throw new Error(S().stale);
     if (kind === "buy") {
-      if (!listing.active || listing.seller === me || fresh.owner !== listing.seller) throw new Error(S().stale);
+      if (!freshIsLive(fresh) || listing.seller === me) throw new Error(S().stale);
       price = listing.price;
     }
     var depText = fmtQcaw(fresh.deposit);
@@ -740,6 +875,7 @@ function doAction(kind, id){
     var msg = kind === "list" ? S().confirmList("@" + row.name, priceText, depText)
       : kind === "update" ? S().confirmUpdate("@" + row.name, priceText, depText)
       : kind === "cancel" ? S().confirmCancel("@" + row.name)
+      : kind === "cancelStale" ? S().confirmCancelStale("@" + row.name)
       : S().confirmBuy("@" + row.name, priceText, depText);
     if (!window.confirm(msg)) return null;
     return freshState(id).then(function(now){
@@ -760,7 +896,11 @@ function doAction(kind, id){
         if (!l.active || l.seller !== me) throw new Error(S().stale);
         return sendTx(MARKETPLACE, SEL.cancel + word(id));
       }
-      if (!l.active || l.seller === me || l.price !== price || now.owner !== l.seller) throw new Error(S().stale);
+      if (kind === "cancelStale") {
+        if (!freshIsStale(now)) throw new Error(S().stale);
+        return sendTx(MARKETPLACE, SEL.cancelStale + word(id));
+      }
+      if (!freshIsLive(now) || l.seller === me || l.price !== price) throw new Error(S().stale);
       return ensureQcawApproval(price).then(function(){
         return sendTx(MARKETPLACE, SEL.buyWithMaxPrice + word(id) + word(price));
       });
@@ -769,7 +909,8 @@ function doAction(kind, id){
     if (!receipt) return;
     var done = kind === "list" ? S().doneList
       : kind === "update" ? S().doneUpdate
-      : kind === "cancel" ? S().doneCancel : S().doneBuy;
+      : kind === "cancel" ? S().doneCancel
+      : kind === "cancelStale" ? S().doneCancelStale : S().doneBuy;
     setStatus(escapeHtml(done));
     DEPOSITS.delete(id);
     return load(true);
