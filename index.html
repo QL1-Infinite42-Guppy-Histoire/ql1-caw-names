@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>CAW Names — QL1</title>
-<meta name="description" content="Directory of every CAW name minted on QL1. Read directly from the CawName contract at load time: digit-first alphabetical order, searchable, filterable by name length (8+ grouped). A read-only community tool." />
+<title>CAW Name Marketplace — QL1</title>
+<meta name="description" content="Every CAW name minted on QL1, searchable and filterable by length, with a fee-free qCAW marketplace. Read directly from the CawName contract." />
 <script>try{var gt=localStorage.getItem('guppy-theme');if(gt==='dark'||gt==='black')document.documentElement.dataset.theme='dark';}catch(e){}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
@@ -13,8 +13,7 @@
     --bg:#e8edf3; --bg2:#d7dfe9; --card:#f7fafc; --panel:#e2e8f0; --panel2:#cbd5e1;
     --text:#0b1526; --muted:#5b6b82; --line:#b6c2d2; --line-d:#8fa1b8;
     --accent:#1f6dff; --accent-2:#6ea8ff; --accent-d:#0f4bcc; --accent-ink:#ffffff;
-    --green:#16a34a; --red:#dc2626; --red-d:#991b1b;
-    --shadow-card:0 24px 48px -12px rgba(7,25,48,.35), 0 4px 10px rgba(7,25,48,.18), inset 0 1px 0 rgba(255,255,255,.9);
+    --green:#16a34a; --red:#dc2626; --amber:#b45309;
     --shadow-btn:0 5px 0 var(--accent-d), 0 10px 18px rgba(31,109,255,.35), inset 0 1px 0 rgba(255,255,255,.45);
     --shadow-chip:0 3px 0 var(--line-d), 0 6px 12px rgba(7,25,48,.15), inset 0 1px 0 rgba(255,255,255,.8);
     --inset-panel:inset 0 2px 8px rgba(7,25,48,.18), inset 0 -1px 0 rgba(255,255,255,.65);
@@ -22,8 +21,7 @@
   :root[data-theme="dark"]{
     --bg:#05080e; --bg2:#0a1220; --card:#0d1626; --panel:#0a101d; --panel2:#111c30;
     --text:#e8f1fc; --muted:#8fa5c0; --line:#22344f; --line-d:#31496b;
-    --accent:#1f6dff; --accent-2:#6ea8ff; --accent-d:#0a2c66;
-    --shadow-card:0 24px 48px -12px rgba(0,0,0,.8), 0 4px 10px rgba(0,0,0,.5), inset 0 1px 0 rgba(148,197,255,.14);
+    --accent:#1f6dff; --accent-2:#6ea8ff; --accent-d:#0a2c66; --amber:#f59e0b;
     --shadow-btn:0 5px 0 #061c42, 0 10px 18px rgba(31,109,255,.35), inset 0 1px 0 rgba(255,255,255,.35);
     --shadow-chip:0 3px 0 #060d18, 0 6px 12px rgba(0,0,0,.45), inset 0 1px 0 rgba(148,197,255,.18);
     --inset-panel:inset 0 2px 10px rgba(0,0,0,.6), inset 0 -1px 0 rgba(148,197,255,.08);
@@ -36,59 +34,80 @@
   header{ display:flex; align-items:flex-start; justify-content:space-between; gap:12px; }
   h1{ font-size:26px; margin:0 0 6px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; }
   .sub{ color:var(--muted); font-size:14px; line-height:1.55; margin:0 0 4px; }
-  .tools{ display:flex; gap:8px; flex-shrink:0; }
-  button.tgl{ background:linear-gradient(180deg,var(--card),var(--panel)); color:var(--text); border:1px solid var(--line-d); padding:8px 14px; font:inherit; font-weight:700; font-size:13px; cursor:pointer; box-shadow:var(--shadow-chip); clip-path:polygon(7px 0,100% 0,100% calc(100% - 7px),calc(100% - 7px) 100%,0 100%,0 7px); }
-  button.tgl:active{ transform:translateY(2px); box-shadow:0 1px 0 var(--line-d); }
+  .tools{ display:flex; gap:8px; flex-shrink:0; flex-wrap:wrap; justify-content:flex-end; }
+  button,select,input{ font:inherit; }
+  button.tgl,button.act,button.more{ background:linear-gradient(180deg,var(--card),var(--panel)); color:var(--text); border:1px solid var(--line-d); padding:8px 14px; font-weight:700; font-size:13px; cursor:pointer; box-shadow:var(--shadow-chip); clip-path:polygon(7px 0,100% 0,100% calc(100% - 7px),calc(100% - 7px) 100%,0 100%,0 7px); }
+  button:active:not(:disabled){ transform:translateY(2px); box-shadow:0 1px 0 var(--line-d); }
+  button:disabled{ opacity:.45; cursor:not-allowed; }
+  button.primary{ background:linear-gradient(180deg,var(--accent-2),var(--accent) 55%,var(--accent-d)); color:var(--accent-ink); border-color:var(--accent-d); box-shadow:var(--shadow-btn); }
+  .pending{ margin:18px 0 4px; padding:14px 16px; border:1px solid var(--amber); color:var(--text); background:linear-gradient(180deg,var(--card),var(--panel)); line-height:1.6; clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px); }
+  .pending a{ font-weight:700; }
   .bar{ display:flex; gap:10px; align-items:center; margin:20px 0 8px; background:linear-gradient(180deg,var(--panel),var(--panel2)); border:1px solid var(--line-d); box-shadow:var(--inset-panel); padding:10px 10px 10px 16px; clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px); }
-  .bar input{ flex:1; min-width:0; padding:4px 0; font:inherit; font-size:19px; font-weight:700; letter-spacing:.02em; border:none; outline:none; background:transparent; color:var(--text); }
+  .bar input{ flex:1; min-width:0; padding:4px 0; font-size:19px; font-weight:700; letter-spacing:.02em; border:none; outline:none; background:transparent; color:var(--text); }
   .bar input::placeholder{ color:var(--muted); font-weight:500; }
-  .bar button{ flex-shrink:0; border:1px solid var(--line-d); padding:10px 18px; font:inherit; font-weight:700; letter-spacing:.04em; font-size:14px; cursor:pointer; background:linear-gradient(180deg,var(--card),var(--panel)); color:var(--text); box-shadow:var(--shadow-chip); clip-path:polygon(9px 0,100% 0,100% calc(100% - 9px),calc(100% - 9px) 100%,0 100%,0 9px); }
-  .bar button:active{ transform:translateY(2px); box-shadow:0 1px 0 var(--line-d); }
+  .controls{ display:flex; flex-wrap:wrap; gap:8px; margin:10px 0 4px; }
+  .controls select{ padding:8px 10px; border:1px solid var(--line-d); background:linear-gradient(180deg,var(--card),var(--panel)); color:var(--text); font-weight:700; font-size:13px; clip-path:polygon(7px 0,100% 0,100% calc(100% - 7px),calc(100% - 7px) 100%,0 100%,0 7px); }
   .meta{ color:var(--muted); font-size:13px; margin:10px 2px 14px; line-height:1.5; }
+  .status{ min-height:22px; margin:6px 2px; font-size:14px; line-height:1.55; }
+  .status .err{ color:var(--red); font-weight:700; }
   .chips{ display:flex; flex-wrap:wrap; gap:7px; margin:2px 0 12px; }
-  .chip{ padding:6px 13px; border:1px solid var(--line-d); background:linear-gradient(180deg,var(--card),var(--panel)); color:var(--text); font:inherit; font-size:13px; font-weight:700; cursor:pointer; box-shadow:var(--shadow-chip); clip-path:polygon(7px 0,100% 0,100% calc(100% - 7px),calc(100% - 7px) 100%,0 100%,0 7px); }
-  .chip:active{ transform:translateY(2px); box-shadow:0 1px 0 var(--line-d); }
+  .chip{ padding:6px 13px; border:1px solid var(--line-d); background:linear-gradient(180deg,var(--card),var(--panel)); color:var(--text); font-size:13px; font-weight:700; cursor:pointer; box-shadow:var(--shadow-chip); clip-path:polygon(7px 0,100% 0,100% calc(100% - 7px),calc(100% - 7px) 100%,0 100%,0 7px); }
   .chip.on{ background:linear-gradient(180deg,var(--accent-2),var(--accent) 55%,var(--accent-d)); color:var(--accent-ink); border-color:var(--accent-d); box-shadow:var(--shadow-btn); }
-  .chip.on:active{ transform:translateY(4px); box-shadow:0 1px 0 var(--accent-d); }
-  .row{ display:flex; align-items:center; gap:12px; padding:12px 16px; border:1px solid var(--line); margin-bottom:8px; background:linear-gradient(180deg,var(--card),var(--panel)); clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px); }
+  .row{ display:flex; align-items:center; gap:14px; padding:12px 16px; border:1px solid var(--line); margin-bottom:8px; background:linear-gradient(180deg,var(--card),var(--panel)); clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px); }
+  .main{ min-width:0; flex:1; }
   .nm{ font-weight:700; font-size:17px; word-break:break-all; }
-  .id{ color:var(--muted); font-size:13px; white-space:nowrap; }
-  .own{ margin-left:auto; font-size:13px; white-space:nowrap; color:var(--muted); }
-  .own a{ color:var(--accent); text-decoration:none; font-family:ui-monospace,Menlo,monospace; }
-  .own a:hover{ text-decoration:underline; }
-  .empty,.err{ color:var(--muted); padding:26px 10px; text-align:center; font-size:14px; line-height:1.6; }
-  .err{ color:var(--red); font-weight:700; }
+  .id,.detail{ color:var(--muted); font-size:13px; line-height:1.55; }
+  .detail a{ color:var(--accent); text-decoration:none; font-family:ui-monospace,Menlo,monospace; }
+  .side{ text-align:right; flex-shrink:0; }
+  .price{ font-weight:700; font-size:16px; margin-bottom:7px; word-break:break-all; }
+  .notlisted{ color:var(--muted); font-size:13px; margin-bottom:7px; }
+  .actions{ display:flex; gap:7px; align-items:center; justify-content:flex-end; flex-wrap:wrap; }
+  .actions input{ width:150px; max-width:42vw; padding:8px 10px; border:1px solid var(--line-d); background:var(--card); color:var(--text); font-weight:700; }
+  .empty,.errbox{ color:var(--muted); padding:26px 10px; text-align:center; font-size:14px; line-height:1.6; }
+  .errbox{ color:var(--red); font-weight:700; }
+  .morewrap{ text-align:center; margin:18px 0; }
   footer{ margin-top:34px; color:var(--muted); font-size:13px; line-height:1.7; border-top:1px solid var(--line-d); padding-top:16px; }
-  footer a{ color:var(--accent); text-decoration:none; }
-  a{ color:var(--accent); }
+  footer a,a{ color:var(--accent); }
   code{ font-family:ui-monospace,Menlo,monospace; font-size:12px; word-break:break-all; }
-
-  @media(max-width:640px){ .wrap{ padding:20px 16px 48px; } h1{ font-size:21px; } .bar input{ font-size:16px; } .row{ padding:11px 12px; } }
+  @media(max-width:640px){
+    .wrap{ padding:20px 16px 48px; } h1{ font-size:21px; } .bar input{ font-size:16px; }
+    .row{ align-items:flex-start; padding:11px 12px; } .side{ max-width:48%; }
+    .actions{ justify-content:flex-end; } .actions input{ width:118px; }
+  }
 </style>
 </head>
 <body>
 <div class="wrap">
   <header>
     <div>
-      <h1 id="t-title">CAW Names — QL1</h1>
+      <h1 id="t-title">CAW Name Marketplace — QL1</h1>
       <p class="sub" id="t-sub"></p>
       <p class="sub" id="t-note"></p>
     </div>
     <div class="tools">
+      <button class="tgl primary" id="walletBtn"></button>
       <button class="tgl" id="langBtn">日本語</button>
       <button class="tgl" id="themeBtn">🌙</button>
     </div>
   </header>
 
+  <div class="pending" id="pending" hidden></div>
+
   <div class="bar">
     <input id="q" type="search" autocomplete="off" spellcheck="false" />
-    <button id="reload"></button>
+    <button class="tgl" id="reload"></button>
+  </div>
+  <div class="controls">
+    <select id="scope"></select>
+    <select id="sort"></select>
   </div>
   <div class="chips" id="chips"></div>
   <div class="meta" id="meta"></div>
+  <div class="status" id="status" aria-live="polite"></div>
   <div id="list"></div>
+  <div class="morewrap"><button class="more" id="more" hidden></button></div>
   <div class="empty" id="empty" hidden></div>
-  <div class="err" id="err" hidden></div>
+  <div class="errbox" id="err" hidden></div>
 
   <footer id="t-foot"></footer>
 </div>
@@ -96,91 +115,250 @@
 <script>
 "use strict";
 // ---- config ----
-var CAWNAME = "0x864f08Af11F6DC2c0De42562e4664d4f033D393f"; // CawName (QL1, chain id 766)
+// Set this one constant after the marketplace contract is deployed.
+var MARKETPLACE = "";
+var MARKETPLACE_DEPLOY_URL = "https://qql1.com/marketplace-deploy/";
+var CAWNAME = "0x864f08Af11F6DC2c0De42562e4664d4f033D393f";
+var QCAW = "0xd2140E16aDf37194036865E90BbCA1139b739d0D";
+var CHAIN_ID = 766;
+var CHAIN_ID_HEX = "0x2fe";
 var RPCS = [
   "https://evm-rpc-ql1.mschihuahua.org",
   "https://scan.qom.network/api/eth-rpc"
 ];
-var SEL = { totalSupply: "0x18160ddd", usernames: "0x136dd963", ownerOf: "0x6352211e" };
+var SEL = {
+  totalSupply: "0x18160ddd", usernames: "0x136dd963", ownerOf: "0x6352211e",
+  cawBalanceOf: "0x532f3a34", balanceOf: "0x70a08231", allowance: "0xdd62ed3e",
+  approve: "0x095ea7b3", getApproved: "0x081812fc", isApprovedForAll: "0xe985e9c5",
+  list: "0x50fd7367", cancel: "0x40e58ee5", updatePrice: "0x82367b2d",
+  buy: "0xd96a094a", buyWithMaxPrice: "0xacf391e8", listingOf: "0xe3404981",
+  getListings: "0xc4b04518", totalListings: "0xc78b616c", feeBps: "0x24a9d853"
+};
 var BATCH_IDS = 120;
+var PAGE_SIZE = 100;
+var CACHE_KEY = "ql1caw-names-cache-v2";
+var CACHE_MS = 5 * 60 * 1000;
 
-// ---- i18n ----
 var STR = {
   en: {
-    title: "CAW Names — QL1",
-    sub: "Every CAW name minted on QL1 — read directly from the CawName contract. Names starting with a digit come first, then alphabetical; filter by length if you like.",
-    note: "A read-only community tool. It stores nothing and edits nothing.",
-    searchPh: "Search names…",
-    reload: "Reload",
-    loading: "Reading from the contract…",
+    title: "CAW Name Marketplace — QL1",
+    sub: "Every CAW name minted on QL1, read directly from the CawName contract. Search, filter by length, and trade names for qCAW with no marketplace fee.",
+    note: "The seller receives the full price. Deposited qCAW inside a name moves to the buyer with the NFT.",
+    pending: "<b>Marketplace contract deployment pending.</b> Search and the directory work now, but listing and buying are not available yet. ",
+    deploy: "Deploy the marketplace contract",
+    searchPh: "Search names…", reload: "Reload", loading: "Reading from the contract…",
     progress: function(done, total){ return "Reading from the contract… " + done.toLocaleString("en-US") + " / " + total.toLocaleString("en-US"); },
-    count: function(n){ return n + (n === 1 ? " name" : " names"); },
+    count: function(n){ return n.toLocaleString("en-US") + (n === 1 ? " name" : " names"); },
     asOf: function(block, time){ return "Read at block " + block.toLocaleString("en-US") + " · " + time + " · Source: the CawName contract itself."; },
-    noMatch: "No names match your search.",
-    noNames: "No names have been minted yet.",
+    noMatch: "No names match.", noNames: "No names have been minted yet.",
     failed: "Could not read the contract from any public RPC. Please try Reload in a moment.",
-    owner: "owner",
-    allLen: "All lengths",
-    foot: 'Contract: <code>' + CAWNAME + '</code> (QL1, chain id 766). A name is fixed at mint and never changes; name #N is stored at position N−1 of the contract\u2019s public name list, and ownership is the standard ERC-721 owner record. See also the <a href="https://ql1-infinite42-guppy-histoire.github.io/caw-intro-jp/">CAW intro site (Japanese)</a> and the <a href="https://ql1-infinite42-guppy-histoire.github.io/guppys-guide-dashboard/">Guppy\u2019s Guide dashboard</a>. Developed by the community.'
+    owner: "owner", seller: "seller", deposited: "deposited", chars: function(n){ return n + (n === 1 ? " character" : " characters"); },
+    allLen: "All lengths", all: "All names", listedOnly: "Listed only", mine: "Mine",
+    sortAlpha: "Digit-first / alphabetical", sortLength: "Length", sortNewest: "Newest / token ID",
+    sortPriceLow: "Price: low to high", sortPriceHigh: "Price: high to low",
+    notListed: "Not listed", list: "List", updatePrice: "Update price", cancel: "Cancel", buy: "Buy",
+    pricePh: "Price in qCAW", connect: "Connect wallet", connected: "Connected",
+    noWallet: "No injected wallet was found. Open this page in a wallet browser.",
+    wrongChain: "Switch your wallet to QL1 (chain ID 766).",
+    needWallet: "Connect your wallet first.",
+    badPrice: "Enter a price greater than zero.",
+    stale: "The listing or owner changed. Reload and check again.",
+    notEnough: "Your qCAW balance is below the price.",
+    approveNft: "Approve the marketplace for this name in your wallet…",
+    approveQcaw: "Approve the exact qCAW price in your wallet…",
+    sending: "Confirm in your wallet…", waiting: "Transaction sent. Waiting for confirmation…",
+    doneList: "Listed.", doneUpdate: "Price updated.", doneCancel: "Listing cancelled.", doneBuy: "Purchased.",
+    failedTx: "The transaction failed or was rejected.",
+    confirmList: function(name, price, dep){ return "List " + name + " for " + price + " qCAW?\nMarketplace fee: 0. You receive the full price.\nDeposited qCAW inside the name (" + dep + " qCAW) will move to the buyer with the NFT."; },
+    confirmUpdate: function(name, price, dep){ return "Update " + name + " to " + price + " qCAW?\nMarketplace fee: 0.\nDeposited qCAW inside the name (" + dep + " qCAW) will move to the buyer with the NFT."; },
+    confirmCancel: function(name){ return "Cancel the listing for " + name + "?"; },
+    confirmBuy: function(name, price, dep){ return "Buy " + name + " for " + price + " qCAW?\nMarketplace fee: 0. The seller receives the full price.\nDeposited qCAW inside the name (" + dep + " qCAW) will move to you with the NFT."; },
+    more: "Show more",
+    foot: 'CawName: <code>' + CAWNAME + '</code> · qCAW: <code>' + QCAW + '</code> (QL1, chain ID 766). A name is fixed at mint and never changes; name #N is stored at position N−1 of the contract\u2019s public name list. Developed by the community.'
   },
   ja: {
-    title: "CAW 名前一覧（QL1版）",
-    sub: "QL1 で発行された CAW の名前の全一覧。CawName コントラクトから直接読み取り、数字で始まる名前を先に、続いてアルファベット順に並べています。文字数での絞り込みもできます。",
-    note: "コミュニティによる読み取り専用ツールです。何も保存せず、何も編集しません。",
-    searchPh: "名前を検索…",
-    reload: "再読み込み",
-    loading: "コントラクトから読み取り中…",
+    title: "CAW 名前マーケットプレイス（QL1版）",
+    sub: "QL1で発行されたCAWの名前の全一覧です。CawNameコントラクトから直接読み取り、検索・文字数での絞り込み・手数料無料のqCAW売買ができます。",
+    note: "売却代金は全額、売り手に入ります。名前の中に預けられたqCAWは、NFTと一緒に買い手へ移ります。",
+    pending: "<b>マーケットプレイス契約はデプロイ待ちです。</b>検索と名前一覧は使えますが、出品と購入はまだできません。",
+    deploy: "マーケットプレイス契約をデプロイ",
+    searchPh: "名前を検索…", reload: "再読み込み", loading: "コントラクトから読み取り中…",
     progress: function(done, total){ return "コントラクトから読み取り中… " + done.toLocaleString("ja-JP") + " / " + total.toLocaleString("ja-JP"); },
-    count: function(n){ return n + " 件の名前"; },
-    asOf: function(block, time){ return "読み取り時点：ブロック " + block.toLocaleString("ja-JP") + " · " + time + " · 出典は CawName コントラクトそのもの。"; },
-    noMatch: "検索に一致する名前はありません。",
-    noNames: "まだ名前は発行されていません。",
-    failed: "公開 RPC のいずれからもコントラクトを読めませんでした。少し待って再読み込みしてください。",
-    owner: "所有者",
-    allLen: "すべての文字数",
-    foot: 'コントラクト：<code>' + CAWNAME + '</code>（QL1、チェーン ID 766）。名前は発行時に固定され、変わりません。名前 #N はコントラクトの公開名前リストの N−1 番目に記録され、所有者は標準の ERC-721 所有記録です。あわせて<a href="https://ql1-infinite42-guppy-histoire.github.io/caw-intro-jp/">CAW 紹介サイト</a>と<a href="https://ql1-infinite42-guppy-histoire.github.io/guppys-guide-dashboard/">Guppy\u2019s Guide ダッシュボード</a>もご覧ください。コミュニティによる開発です。'
+    count: function(n){ return n.toLocaleString("ja-JP") + " 件の名前"; },
+    asOf: function(block, time){ return "読み取り時点：ブロック " + block.toLocaleString("ja-JP") + " · " + time + " · 出典はCawNameコントラクトそのもの。"; },
+    noMatch: "一致する名前はありません。", noNames: "まだ名前は発行されていません。",
+    failed: "公開RPCのいずれからもコントラクトを読めませんでした。少し待って再読み込みしてください。",
+    owner: "所有者", seller: "売り手", deposited: "預け入れ", chars: function(n){ return n + "文字"; },
+    allLen: "すべての文字数", all: "すべての名前", listedOnly: "出品中のみ", mine: "自分の名前",
+    sortAlpha: "数字優先・アルファベット順", sortLength: "文字数順", sortNewest: "新しい順・トークンID順",
+    sortPriceLow: "価格の安い順", sortPriceHigh: "価格の高い順",
+    notListed: "未出品", list: "出品", updatePrice: "価格変更", cancel: "取消", buy: "購入",
+    pricePh: "価格（qCAW）", connect: "ウォレット接続", connected: "接続済み",
+    noWallet: "ウォレットが見つかりません。ウォレットのブラウザで開いてください。",
+    wrongChain: "ウォレットをQL1（チェーンID 766）へ切り替えてください。",
+    needWallet: "先にウォレットを接続してください。",
+    badPrice: "0より大きい価格を入れてください。",
+    stale: "出品状態または所有者が変わりました。再読み込みして確認してください。",
+    notEnough: "qCAW残高が価格に足りません。",
+    approveNft: "ウォレットで、この名前に対するマーケットプレイスの承認をしてください…",
+    approveQcaw: "ウォレットで、価格ちょうどのqCAW承認をしてください…",
+    sending: "ウォレットで確認してください…", waiting: "送信しました。確定を待っています…",
+    doneList: "出品しました。", doneUpdate: "価格を変更しました。", doneCancel: "出品を取り消しました。", doneBuy: "購入しました。",
+    failedTx: "取引に失敗したか、拒否されました。",
+    confirmList: function(name, price, dep){ return name + "を" + price + " qCAWで出品しますか。\n手数料は無料で、売却代金は全額入ります。\n名前の中の預け入れqCAW（" + dep + " qCAW）はNFTと一緒に買い手へ移ります。"; },
+    confirmUpdate: function(name, price, dep){ return name + "の価格を" + price + " qCAWへ変更しますか。\n手数料は無料です。\n名前の中の預け入れqCAW（" + dep + " qCAW）はNFTと一緒に買い手へ移ります。"; },
+    confirmCancel: function(name){ return name + "の出品を取り消しますか。"; },
+    confirmBuy: function(name, price, dep){ return name + "を" + price + " qCAWで購入しますか。\n手数料は無料で、売却代金は全額、売り手に入ります。\n名前の中の預け入れqCAW（" + dep + " qCAW）はNFTと一緒に移ります。"; },
+    more: "もっと見る",
+    foot: 'CawName：<code>' + CAWNAME + '</code> · qCAW：<code>' + QCAW + '</code>（QL1、チェーンID 766）。名前は発行時に固定され、変わりません。名前 #N はコントラクトの公開名前リストの N−1 番目に記録されています。コミュニティによる開発です。'
   }
 };
+
 function lsGet(k){ try { return localStorage.getItem(k); } catch (e) { return null; } }
 function lsSet(k, v){ try { localStorage.setItem(k, v); } catch (e) {} }
 var lang = lsGet("ql1caw-names-lang") || "en";
 if (!STR[lang]) lang = "en";
 function S(){ return STR[lang]; }
+function $(id){ return document.getElementById(id); }
+function escapeHtml(t){ return String(t).replace(/[&<>"']/g, function(c){ return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+function shortAddr(a){ return a ? a.slice(0, 6) + "…" + a.slice(-4) : "…"; }
+function marketConfigured(){ return /^0x[0-9a-fA-F]{40}$/.test(MARKETPLACE) && !/^0x0{40}$/i.test(MARKETPLACE); }
+
+var DATA = null;
+var BLOCK = null;
+var LISTINGS = new Map();
+var DEPOSITS = new Map();
+var depositPending = new Set();
+var LENF = null;
+var SCOPE = "all";
+var SORT = "alpha";
+var SHOWN = PAGE_SIZE;
+var ACCOUNT = null;
+var BUSY = false;
+var loadSeq = 0;
+
 function applyLang(){
   var s = S();
   document.documentElement.lang = lang;
-  document.getElementById("t-title").textContent = s.title;
-  document.getElementById("t-sub").textContent = s.sub;
-  document.getElementById("t-note").textContent = s.note;
-  document.getElementById("q").placeholder = s.searchPh;
-  document.getElementById("reload").textContent = s.reload;
-  document.getElementById("t-foot").innerHTML = s.foot;
-  document.getElementById("langBtn").textContent = lang === "en" ? "日本語" : "English";
+  document.title = s.title;
+  $("t-title").textContent = s.title;
+  $("t-sub").textContent = s.sub;
+  $("t-note").textContent = s.note;
+  $("q").placeholder = s.searchPh;
+  $("reload").textContent = s.reload;
+  $("more").textContent = s.more;
+  $("t-foot").innerHTML = s.foot;
+  $("langBtn").textContent = lang === "en" ? "日本語" : "English";
+  $("pending").hidden = marketConfigured();
+  if (!marketConfigured()) {
+    $("pending").innerHTML = s.pending + ' <a href="' + MARKETPLACE_DEPLOY_URL + '">' + escapeHtml(s.deploy) + " →</a>";
+  }
+  $("scope").innerHTML =
+    '<option value="all">' + escapeHtml(s.all) + '</option>' +
+    '<option value="listed">' + escapeHtml(s.listedOnly) + '</option>' +
+    '<option value="mine">' + escapeHtml(s.mine) + '</option>';
+  $("scope").value = SCOPE;
+  $("sort").innerHTML =
+    '<option value="alpha">' + escapeHtml(s.sortAlpha) + '</option>' +
+    '<option value="length">' + escapeHtml(s.sortLength) + '</option>' +
+    '<option value="newest">' + escapeHtml(s.sortNewest) + '</option>' +
+    '<option value="price-low">' + escapeHtml(s.sortPriceLow) + '</option>' +
+    '<option value="price-high">' + escapeHtml(s.sortPriceHigh) + '</option>';
+  $("sort").value = SORT;
+  updateWalletBtn();
   buildChips();
   render();
 }
-document.getElementById("langBtn").onclick = function(){
+$("langBtn").onclick = function(){
   lang = lang === "en" ? "ja" : "en";
   lsSet("ql1caw-names-lang", lang);
   applyLang();
 };
-// ---- theme ----
 var theme = (lsGet("guppy-theme") === "dark" || lsGet("guppy-theme") === "black") ? "dark" : "light";
 function applyTheme(){
   if (theme === "dark") document.documentElement.dataset.theme = "dark";
   else document.documentElement.removeAttribute("data-theme");
-  document.getElementById("themeBtn").textContent = theme === "dark" ? "☀️" : "🌙";
+  $("themeBtn").textContent = theme === "dark" ? "☀️" : "🌙";
 }
-document.getElementById("themeBtn").onclick = function(){
+$("themeBtn").onclick = function(){
   theme = theme === "dark" ? "light" : "dark";
   lsSet("guppy-theme", theme);
   applyTheme();
 };
 applyTheme();
 
-// ---- minimal JSON-RPC ----
+// ---- encoding / decoding ----
+function word(v){ return BigInt(v).toString(16).padStart(64, "0"); }
+function encAddr(a){ return "000000000000000000000000" + a.toLowerCase().replace(/^0x/, ""); }
+function decAddr(hex){ return "0x" + hex.slice(-40).toLowerCase(); }
+function decUint(hex){ return BigInt("0x" + hex.slice(2, 66)); }
+function decStr(hex){
+  var b = hex.slice(2);
+  var len = Number(BigInt("0x" + b.slice(64, 128)));
+  var data = b.slice(128, 128 + len * 2);
+  var bytes = [];
+  for (var i = 0; i < data.length; i += 2) bytes.push(parseInt(data.slice(i, i + 2), 16));
+  return new TextDecoder("utf-8").decode(new Uint8Array(bytes));
+}
+function wordsOf(hex){
+  var b = hex.slice(2), out = [];
+  for (var i = 0; i + 64 <= b.length; i += 64) out.push(b.slice(i, i + 64));
+  return out;
+}
+function decodeListing(hex){
+  var w = wordsOf(hex);
+  if (w.length < 3) return { seller: null, price: 0n, active: false };
+  return {
+    seller: "0x" + w[0].slice(-40).toLowerCase(),
+    price: BigInt("0x" + w[1]),
+    active: BigInt("0x" + w[2]) !== 0n
+  };
+}
+function decodeListings(hex){
+  var w = wordsOf(hex);
+  if (w.length < 3) return [];
+  var offsets = [0, 1, 2].map(function(i){ return Number(BigInt("0x" + w[i])) / 32; });
+  var arrays = offsets.map(function(off){
+    var len = Number(BigInt("0x" + w[off]));
+    return w.slice(off + 1, off + 1 + len);
+  });
+  var rows = [];
+  for (var i = 0; i < arrays[0].length; i++) {
+    rows.push({
+      id: Number(BigInt("0x" + arrays[0][i])),
+      seller: "0x" + arrays[1][i].slice(-40).toLowerCase(),
+      price: BigInt("0x" + arrays[2][i])
+    });
+  }
+  return rows;
+}
+function parseQcaw(text){
+  var t = String(text || "").trim().replace(/,/g, "");
+  if (!/^\d+(\.\d+)?$/.test(t)) return null;
+  var parts = t.split(".");
+  var frac = (parts[1] || "");
+  if (frac.length > 18) return null;
+  var v = BigInt(parts[0]) * (10n ** 18n) + BigInt((frac + "000000000000000000").slice(0, 18) || "0");
+  return v > 0n ? v : null;
+}
+function fmtQcaw(v){
+  if (v == null) return "…";
+  var whole = v / (10n ** 18n);
+  var frac = (v % (10n ** 18n)).toString().padStart(18, "0").replace(/0+$/, "");
+  var wholeText = whole.toLocaleString(lang === "ja" ? "ja-JP" : "en-US");
+  return frac ? wholeText + "." + frac : wholeText;
+}
+function rawToInput(v){
+  var whole = v / (10n ** 18n);
+  var frac = (v % (10n ** 18n)).toString().padStart(18, "0").replace(/0+$/, "");
+  return frac ? whole.toString() + "." + frac : whole.toString();
+}
+
+// ---- JSON-RPC ----
 function rpcBatch(rpc, calls){
-  var payload = calls.map(function(c, i){ return { jsonrpc: "2.0", id: i + 1, method: "eth_call", params: [{ to: CAWNAME, data: c }, "latest"] }; });
+  var payload = calls.map(function(c, i){
+    return { jsonrpc: "2.0", id: i + 1, method: "eth_call", params: [{ to: c.to, data: c.data }, "latest"] };
+  });
   return fetch(rpc, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) })
     .then(function(r){ if (!r.ok) throw new Error("http " + r.status); return r.json(); })
     .then(function(arr){
@@ -195,127 +373,427 @@ function rpcSingle(rpc, method, params){
     .then(function(r){ if (!r.ok) throw new Error("http " + r.status); return r.json(); })
     .then(function(x){ if (x.error) throw new Error("rpc error"); return x.result; });
 }
-function pad32(n){ var h = n.toString(16); while (h.length < 64) h = "0" + h; return h; }
-function decAddr(hex){ return "0x" + hex.slice(-40); }
-function decUint(hex){ return parseInt(hex.slice(0, 66), 16); }
-function decStr(hex){
-  var b = hex.slice(2);
-  var len = parseInt(b.slice(64, 128), 16);
-  var data = b.slice(128, 128 + len * 2);
-  var bytes = [];
-  for (var i = 0; i < data.length; i += 2) bytes.push(parseInt(data.slice(i, i + 2), 16));
-  return new TextDecoder("utf-8").decode(new Uint8Array(bytes));
+function callFirst(calls){
+  var chain = Promise.reject(new Error("start"));
+  RPCS.forEach(function(rpc){ chain = chain.catch(function(){ return rpcBatch(rpc, calls); }); });
+  return chain;
 }
+function ethCall(to, data){ return callFirst([{ to: to, data: data }]).then(function(r){ return r[0]; }); }
 
-var DATA = null; // [{id, name, owner}]
-var BLOCK = null;
-
-function loadFrom(rpc){
+function loadNamesFrom(rpc, seq){
   return rpcSingle(rpc, "eth_blockNumber", []).then(function(bn){
-    return rpcBatch(rpc, [SEL.totalSupply]).then(function(r0){
-      var supply = decUint(r0[0]);
-      var rows = [];
-      var chain = Promise.resolve();
-      for (var from = 1; from <= supply; from += BATCH_IDS){
-        (function(from){
-          chain = chain.then(function(){
-            var to = Math.min(from + BATCH_IDS - 1, supply);
-            var calls = [];
-            for (var id = from; id <= to; id++){
-              calls.push(SEL.usernames + pad32(id - 1)); // name of tokenId id lives at usernames(id-1)
-              calls.push(SEL.ownerOf + pad32(id));
-            }
-            return rpcBatch(rpc, calls).then(function(res){
-              for (var j = 0; j < res.length / 2; j++){
-                rows.push({ id: from + j, name: decStr(res[2 * j]), owner: decAddr(res[2 * j + 1]) });
-              }
-              document.getElementById("meta").textContent = S().progress(rows.length, supply);
-            });
-          });
-        })(from);
+    return rpcBatch(rpc, [{ to: CAWNAME, data: SEL.totalSupply }]).then(function(r0){
+      var supply = Number(decUint(r0[0]));
+      var rows = new Array(supply);
+      var starts = [];
+      for (var from = 1; from <= supply; from += BATCH_IDS) starts.push(from);
+      var done = 0, index = 0;
+      function worker(){
+        if (index >= starts.length) return Promise.resolve();
+        var from = starts[index++];
+        var to = Math.min(from + BATCH_IDS - 1, supply);
+        var calls = [];
+        for (var id = from; id <= to; id++) {
+          calls.push({ to: CAWNAME, data: SEL.usernames + word(id - 1) });
+          calls.push({ to: CAWNAME, data: SEL.ownerOf + word(id) });
+        }
+        return rpcBatch(rpc, calls).then(function(res){
+          for (var j = 0; j < res.length / 2; j++) {
+            rows[from + j - 1] = { id: from + j, name: decStr(res[2 * j]), owner: decAddr(res[2 * j + 1]) };
+          }
+          done += to - from + 1;
+          if (seq === loadSeq) $("meta").textContent = S().progress(done, supply);
+          return worker();
+        });
       }
-      return chain.then(function(){ BLOCK = parseInt(bn, 16); return rows; });
+      return Promise.all([worker(), worker(), worker(), worker()]).then(function(){
+        BLOCK = parseInt(bn, 16);
+        return rows;
+      });
     });
   });
 }
-function load(){
-  document.getElementById("err").hidden = true;
-  document.getElementById("meta").textContent = S().loading;
-  var chain = Promise.reject(new Error("start"));
-  RPCS.forEach(function(rpc){ chain = chain.catch(function(){ return loadFrom(rpc); }); });
-  chain.then(function(rows){
-    DATA = rows;
+function loadListings(){
+  LISTINGS = new Map();
+  if (!marketConfigured()) return Promise.resolve();
+  var offset = 0;
+  function next(){
+    return ethCall(MARKETPLACE, SEL.getListings + word(offset) + word(200)).then(function(hex){
+      var rows = decodeListings(hex);
+      rows.forEach(function(r){ LISTINGS.set(r.id, r); });
+      if (rows.length < 200) return;
+      offset += rows.length;
+      if (offset > 100000) return;
+      return next();
+    });
+  }
+  return next();
+}
+function readCache(){
+  try {
+    var c = JSON.parse(lsGet(CACHE_KEY) || "null");
+    if (!c || Date.now() - c.at > CACHE_MS || !Array.isArray(c.rows)) return null;
+    return c;
+  } catch (e) { return null; }
+}
+function load(force){
+  var seq = ++loadSeq;
+  $("err").hidden = true;
+  var cached = force ? null : readCache();
+  if (cached) {
+    DATA = cached.rows;
+    BLOCK = cached.block;
     buildChips();
     render();
-  }).catch(function(){
-    DATA = null;
-    document.getElementById("meta").textContent = "";
-    var e = document.getElementById("err");
-    e.textContent = S().failed;
-    e.hidden = false;
-    document.getElementById("list").innerHTML = "";
-  });
+  } else {
+    $("meta").textContent = S().loading;
+  }
+  var chain = Promise.reject(new Error("start"));
+  RPCS.forEach(function(rpc){ chain = chain.catch(function(){ return loadNamesFrom(rpc, seq); }); });
+  return Promise.all([chain, loadListings().catch(function(){ LISTINGS = new Map(); })])
+    .then(function(parts){
+      if (seq !== loadSeq) return;
+      DATA = parts[0];
+      lsSet(CACHE_KEY, JSON.stringify({ at: Date.now(), block: BLOCK, rows: DATA }));
+      buildChips();
+      render();
+    })
+    .catch(function(){
+      if (seq !== loadSeq || cached) return;
+      DATA = null;
+      $("meta").textContent = "";
+      $("err").textContent = S().failed;
+      $("err").hidden = false;
+      $("list").innerHTML = "";
+    });
 }
 
-var LENF = null; // null = all lengths; otherwise 1..7 or "8+"
+// ---- filtering / rendering ----
 function lenGroup(name){ var n = Array.from(name).length; return n >= 8 ? "8+" : n; }
 function cmpName(a, b){
   var an = a.name.toLowerCase(), bn = b.name.toLowerCase();
   var ad = an.charAt(0) >= "0" && an.charAt(0) <= "9" ? 0 : 1;
   var bd = bn.charAt(0) >= "0" && bn.charAt(0) <= "9" ? 0 : 1;
   if (ad !== bd) return ad - bd;
-  if (an < bn) return -1; if (an > bn) return 1; return a.id - b.id;
+  if (an < bn) return -1;
+  if (an > bn) return 1;
+  return a.id - b.id;
 }
 function buildChips(){
-  var box = document.getElementById("chips");
+  var box = $("chips");
   if (!DATA) { box.innerHTML = ""; return; }
   var counts = {};
   DATA.forEach(function(r){ var g = lenGroup(r.name); counts[g] = (counts[g] || 0) + 1; });
   var groups = [null, 1, 2, 3, 4, 5, 6, 7, "8+"];
   box.innerHTML = groups.map(function(g){
-    var label = g === null ? S().allLen : (g === "8+" ? "8+" : String(g));
-    var n = g === null ? DATA.length : (counts[g] || 0);
     if (g !== null && !counts[g]) return "";
-    return '<button class="chip' + (LENF === g ? " on" : "") + '" data-g="' + (g === null ? "" : g) + '">' + label + " (" + n + ")</button>";
+    var label = g === null ? S().allLen : String(g);
+    var n = g === null ? DATA.length : counts[g];
+    return '<button class="chip' + (LENF === g ? " on" : "") + '" data-g="' + (g === null ? "" : g) + '">' +
+      escapeHtml(label) + " (" + n.toLocaleString() + ")</button>";
   }).join("");
   Array.prototype.forEach.call(box.querySelectorAll(".chip"), function(btn){
     btn.onclick = function(){
       var v = btn.getAttribute("data-g");
       LENF = v === "" ? null : (v === "8+" ? "8+" : parseInt(v, 10));
+      SHOWN = PAGE_SIZE;
       buildChips(); render();
     };
   });
 }
-
-function render(){
-  var s = S();
-  var list = document.getElementById("list");
-  var empty = document.getElementById("empty");
-  if (!DATA) { list.innerHTML = ""; return; }
-  var q = document.getElementById("q").value.trim().toLowerCase();
-  var rows = DATA.slice().sort(cmpName).filter(function(r){
+function filteredRows(){
+  var q = $("q").value.trim().toLowerCase().replace(/^@/, "");
+  var me = ACCOUNT ? ACCOUNT.toLowerCase() : null;
+  var rows = DATA.filter(function(r){
+    var listing = LISTINGS.get(r.id) || null;
     if (LENF !== null && lenGroup(r.name) !== LENF) return false;
-    return !q || r.name.toLowerCase().indexOf(q) !== -1;
+    if (q && r.name.toLowerCase().indexOf(q) === -1) return false;
+    if (SCOPE === "listed" && !listing) return false;
+    if (SCOPE === "mine" && (!me || r.owner.toLowerCase() !== me)) return false;
+    return true;
   });
+  rows.sort(function(a, b){
+    var la = LISTINGS.get(a.id), lb = LISTINGS.get(b.id);
+    if (SORT === "length") {
+      var d = Array.from(a.name).length - Array.from(b.name).length;
+      return d || cmpName(a, b);
+    }
+    if (SORT === "newest") return b.id - a.id;
+    if (SORT === "price-low" || SORT === "price-high") {
+      if (!la && !lb) return cmpName(a, b);
+      if (!la) return 1;
+      if (!lb) return -1;
+      if (la.price === lb.price) return cmpName(a, b);
+      return SORT === "price-low" ? (la.price < lb.price ? -1 : 1) : (la.price > lb.price ? -1 : 1);
+    }
+    return cmpName(a, b);
+  });
+  return rows;
+}
+function rowHtml(r){
+  var s = S();
+  var listing = LISTINGS.get(r.id) || null;
+  var me = ACCOUNT ? ACCOUNT.toLowerCase() : null;
+  var mine = !!(me && r.owner.toLowerCase() === me);
+  var sellerMine = !!(me && listing && listing.seller.toLowerCase() === me);
+  var dep = DEPOSITS.has(r.id) ? DEPOSITS.get(r.id) : null;
+  var len = Array.from(r.name).length;
+  var action = "";
+  if (marketConfigured() && !BUSY) {
+    if (sellerMine) {
+      action = '<div class="actions"><input id="price-' + r.id + '" inputmode="decimal" autocomplete="off" placeholder="' +
+        escapeHtml(s.pricePh) + '" value="' + escapeHtml(rawToInput(listing.price)) + '">' +
+        '<button class="act" data-action="update" data-id="' + r.id + '">' + escapeHtml(s.updatePrice) + '</button>' +
+        '<button class="act" data-action="cancel" data-id="' + r.id + '">' + escapeHtml(s.cancel) + '</button></div>';
+    } else if (mine && !listing) {
+      action = '<div class="actions"><input id="price-' + r.id + '" inputmode="decimal" autocomplete="off" placeholder="' +
+        escapeHtml(s.pricePh) + '">' +
+        '<button class="act primary" data-action="list" data-id="' + r.id + '">' + escapeHtml(s.list) + '</button></div>';
+    } else if (listing && !mine) {
+      action = '<div class="actions"><button class="act primary" data-action="buy" data-id="' + r.id + '">' +
+        escapeHtml(s.buy) + '</button></div>';
+    }
+  }
+  return '<div class="row"><div class="main">' +
+    '<span class="nm">@' + escapeHtml(r.name) + '</span> <span class="id">#' + r.id + ' · ' + escapeHtml(s.chars(len)) + '</span>' +
+    '<div class="detail">' + escapeHtml(s.owner) + ' <a href="https://scan.qom.network/address/' + escapeHtml(r.owner) +
+      '" target="_blank" rel="noopener">' + escapeHtml(shortAddr(r.owner)) + '</a>' +
+      (listing ? ' · ' + escapeHtml(s.seller) + ' ' + escapeHtml(shortAddr(listing.seller)) : '') + '</div>' +
+    '<div class="detail">' + escapeHtml(s.deposited) + ': ' + escapeHtml(fmtQcaw(dep)) + ' qCAW</div>' +
+    '</div><div class="side">' +
+    (listing ? '<div class="price">' + escapeHtml(fmtQcaw(listing.price)) + ' qCAW</div>'
+             : '<div class="notlisted">' + escapeHtml(s.notListed) + '</div>') +
+    action + '</div></div>';
+}
+function render(){
+  if (!DATA) { $("list").innerHTML = ""; $("more").hidden = true; return; }
+  var rows = filteredRows();
+  var q = $("q").value.trim();
   var time = new Date().toLocaleString(lang === "ja" ? "ja-JP" : "en-GB", { hour12: false });
-  document.getElementById("meta").textContent =
-    s.count(rows.length) + ((q || LENF !== null) ? " / " + s.count(DATA.length) : "") + " · " + (BLOCK ? s.asOf(BLOCK, time) : "");
-  list.innerHTML = rows.map(function(r){
-    var short = escapeHtml(r.owner.slice(0, 6) + "…" + r.owner.slice(-4));
-    return '<div class="row"><span class="nm">@' + escapeHtml(r.name) + '</span>' +
-      '<span class="id">#' + r.id + '</span>' +
-      '<span class="own">' + s.owner + ' <a href="https://scan.qom.network/address/' + escapeHtml(r.owner) + '" target="_blank" rel="noopener">' + short + '</a></span></div>';
-  }).join("");
-  empty.hidden = rows.length > 0;
-  empty.textContent = DATA.length === 0 ? s.noNames : s.noMatch;
+  $("meta").textContent =
+    S().count(rows.length) + ((q || LENF !== null || SCOPE !== "all") ? " / " + S().count(DATA.length) : "") +
+    " · " + (BLOCK ? S().asOf(BLOCK, time) : "");
+  var visible = rows.slice(0, SHOWN);
+  $("list").innerHTML = visible.map(rowHtml).join("");
+  $("more").hidden = rows.length <= visible.length;
+  $("empty").hidden = rows.length > 0;
+  $("empty").textContent = SCOPE === "mine" && !ACCOUNT ? S().needWallet
+    : DATA.length === 0 ? S().noNames : S().noMatch;
+  fetchDeposits(visible.map(function(r){ return r.id; }));
 }
-function escapeHtml(t){
-  return t.replace(/[&<>"']/g, function(c){ return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; });
+function fetchDeposits(ids){
+  var wanted = ids.filter(function(id){ return !DEPOSITS.has(id) && !depositPending.has(id); });
+  if (!wanted.length) return;
+  wanted.forEach(function(id){ depositPending.add(id); });
+  callFirst(wanted.map(function(id){ return { to: CAWNAME, data: SEL.cawBalanceOf + word(id) }; }))
+    .then(function(res){
+      wanted.forEach(function(id, i){ DEPOSITS.set(id, decUint(res[i])); });
+    })
+    .catch(function(){
+      wanted.forEach(function(id){ DEPOSITS.set(id, null); });
+    })
+    .then(function(){
+      wanted.forEach(function(id){ depositPending.delete(id); });
+      render();
+    });
 }
-document.getElementById("q").addEventListener("input", render);
-document.getElementById("reload").onclick = load;
+function setStatus(html){ $("status").innerHTML = html || ""; }
+function setError(msg){ setStatus('<span class="err">' + escapeHtml(msg) + '</span>'); }
+
+// ---- wallet ----
+function updateWalletBtn(){
+  $("walletBtn").textContent = ACCOUNT ? S().connected + " " + shortAddr(ACCOUNT) : S().connect;
+}
+function ensureChain(){
+  return window.ethereum.request({ method: "eth_chainId" }).then(function(chainId){
+    if (chainId === CHAIN_ID_HEX) return;
+    return window.ethereum.request({
+      method: "wallet_switchEthereumChain",
+      params: [{ chainId: CHAIN_ID_HEX }]
+    }).catch(function(e){
+      if (e && e.code === 4902) {
+        return window.ethereum.request({
+          method: "wallet_addEthereumChain",
+          params: [{
+            chainId: CHAIN_ID_HEX,
+            chainName: "QL1",
+            nativeCurrency: { name: "QOM", symbol: "QOM", decimals: 18 },
+            rpcUrls: ["https://evm-rpc-ql1.foxxone.one"],
+            blockExplorerUrls: ["https://scan.qom.network"]
+          }]
+        });
+      }
+      throw e;
+    });
+  });
+}
+function connectWallet(){
+  if (!window.ethereum) { setError(S().noWallet); return Promise.reject(new Error("no wallet")); }
+  return window.ethereum.request({ method: "eth_requestAccounts" })
+    .then(function(accounts){
+      ACCOUNT = accounts && accounts[0] ? accounts[0].toLowerCase() : null;
+      return ensureChain();
+    })
+    .then(function(){
+      updateWalletBtn();
+      render();
+      return ACCOUNT;
+    })
+    .catch(function(e){
+      setError(S().wrongChain);
+      throw e;
+    });
+}
+$("walletBtn").onclick = function(){ connectWallet().catch(function(){}); };
+if (window.ethereum && window.ethereum.on) {
+  window.ethereum.on("accountsChanged", function(accounts){
+    ACCOUNT = accounts && accounts[0] ? accounts[0].toLowerCase() : null;
+    updateWalletBtn(); render();
+  });
+  window.ethereum.on("chainChanged", function(){ render(); });
+}
+function sendTx(to, data){
+  return ensureChain().then(function(){
+    setStatus(escapeHtml(S().sending));
+    return window.ethereum.request({
+      method: "eth_sendTransaction",
+      params: [{ from: ACCOUNT, to: to, data: data }]
+    });
+  }).then(function(hash){
+    setStatus(escapeHtml(S().waiting));
+    return waitReceipt(hash);
+  });
+}
+function waitReceipt(hash){
+  var tries = 0;
+  function check(){
+    return rpcSingle(RPCS[0], "eth_getTransactionReceipt", [hash])
+      .catch(function(){ return rpcSingle(RPCS[1], "eth_getTransactionReceipt", [hash]); })
+      .then(function(receipt){
+        if (receipt) {
+          if (receipt.status === "0x0") throw new Error("reverted");
+          return receipt;
+        }
+        if (++tries > 90) throw new Error("timeout");
+        return new Promise(function(resolve){ setTimeout(resolve, 2000); }).then(check);
+      });
+  }
+  return check();
+}
+function freshState(id){
+  return callFirst([
+    { to: CAWNAME, data: SEL.ownerOf + word(id) },
+    { to: CAWNAME, data: SEL.cawBalanceOf + word(id) },
+    { to: MARKETPLACE, data: SEL.listingOf + word(id) }
+  ]).then(function(res){
+    return { owner: decAddr(res[0]), deposit: decUint(res[1]), listing: decodeListing(res[2]) };
+  });
+}
+function ensureNftApproval(id){
+  return callFirst([
+    { to: CAWNAME, data: SEL.getApproved + word(id) },
+    { to: CAWNAME, data: SEL.isApprovedForAll + encAddr(ACCOUNT) + encAddr(MARKETPLACE) }
+  ]).then(function(res){
+    var approved = decAddr(res[0]);
+    var all = decUint(res[1]) !== 0n;
+    if (all || approved.toLowerCase() === MARKETPLACE.toLowerCase()) return;
+    setStatus(escapeHtml(S().approveNft));
+    return sendTx(CAWNAME, SEL.approve + encAddr(MARKETPLACE) + word(id));
+  });
+}
+function ensureQcawApproval(price){
+  return callFirst([
+    { to: QCAW, data: SEL.balanceOf + encAddr(ACCOUNT) },
+    { to: QCAW, data: SEL.allowance + encAddr(ACCOUNT) + encAddr(MARKETPLACE) }
+  ]).then(function(res){
+    if (decUint(res[0]) < price) throw new Error(S().notEnough);
+    if (decUint(res[1]) === price) return;
+    setStatus(escapeHtml(S().approveQcaw));
+    return sendTx(QCAW, SEL.approve + encAddr(MARKETPLACE) + word(price));
+  });
+}
+function doAction(kind, id){
+  if (BUSY || !marketConfigured()) return;
+  var row = DATA.find(function(r){ return r.id === id; });
+  if (!row) return;
+  var price = null;
+  if (kind === "list" || kind === "update") {
+    var input = $("price-" + id);
+    price = parseQcaw(input ? input.value : "");
+    if (price === null) { setError(S().badPrice); return; }
+  }
+  BUSY = true;
+  render();
+  var connect = ACCOUNT ? ensureChain() : connectWallet();
+  connect.then(function(){ return freshState(id); }).then(function(fresh){
+    var me = ACCOUNT.toLowerCase();
+    var listing = fresh.listing;
+    if (kind === "list" && (fresh.owner !== me || listing.active)) throw new Error(S().stale);
+    if ((kind === "update" || kind === "cancel") &&
+        (!listing.active || listing.seller !== me || fresh.owner !== me)) throw new Error(S().stale);
+    if (kind === "buy") {
+      if (!listing.active || listing.seller === me || fresh.owner !== listing.seller) throw new Error(S().stale);
+      price = listing.price;
+    }
+    var depText = fmtQcaw(fresh.deposit);
+    var priceText = fmtQcaw(price == null ? listing.price : price);
+    var msg = kind === "list" ? S().confirmList("@" + row.name, priceText, depText)
+      : kind === "update" ? S().confirmUpdate("@" + row.name, priceText, depText)
+      : kind === "cancel" ? S().confirmCancel("@" + row.name)
+      : S().confirmBuy("@" + row.name, priceText, depText);
+    if (!window.confirm(msg)) return null;
+    return freshState(id).then(function(now){
+      var l = now.listing;
+      if (kind === "list") {
+        if (now.owner !== me || l.active) throw new Error(S().stale);
+        return ensureNftApproval(id).then(function(){
+          return sendTx(MARKETPLACE, SEL.list + word(id) + word(price));
+        });
+      }
+      if (kind === "update") {
+        if (!l.active || l.seller !== me || now.owner !== me) throw new Error(S().stale);
+        return ensureNftApproval(id).then(function(){
+          return sendTx(MARKETPLACE, SEL.updatePrice + word(id) + word(price));
+        });
+      }
+      if (kind === "cancel") {
+        if (!l.active || l.seller !== me) throw new Error(S().stale);
+        return sendTx(MARKETPLACE, SEL.cancel + word(id));
+      }
+      if (!l.active || l.seller === me || l.price !== price || now.owner !== l.seller) throw new Error(S().stale);
+      return ensureQcawApproval(price).then(function(){
+        return sendTx(MARKETPLACE, SEL.buyWithMaxPrice + word(id) + word(price));
+      });
+    });
+  }).then(function(receipt){
+    if (!receipt) return;
+    var done = kind === "list" ? S().doneList
+      : kind === "update" ? S().doneUpdate
+      : kind === "cancel" ? S().doneCancel : S().doneBuy;
+    setStatus(escapeHtml(done));
+    DEPOSITS.delete(id);
+    return load(true);
+  }).catch(function(e){
+    setError(e && e.message && e.message !== "reverted" ? e.message : S().failedTx);
+  }).then(function(){
+    BUSY = false;
+    render();
+  });
+}
+
+$("q").addEventListener("input", function(){ SHOWN = PAGE_SIZE; render(); });
+$("scope").onchange = function(){ SCOPE = $("scope").value; SHOWN = PAGE_SIZE; render(); };
+$("sort").onchange = function(){ SORT = $("sort").value; SHOWN = PAGE_SIZE; render(); };
+$("reload").onclick = function(){ DEPOSITS.clear(); load(true); };
+$("more").onclick = function(){ SHOWN += PAGE_SIZE; render(); };
+$("list").addEventListener("click", function(e){
+  var btn = e.target.closest ? e.target.closest("[data-action]") : null;
+  if (!btn) return;
+  doAction(btn.getAttribute("data-action"), Number(btn.getAttribute("data-id")));
+});
+
 applyLang();
-load();
+load(false);
 </script>
 </body>
 </html>
