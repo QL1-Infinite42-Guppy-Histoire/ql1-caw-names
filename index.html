@@ -188,6 +188,7 @@ var STR = {
     doneList: "Listed.", doneUpdate: "Price updated.", doneCancel: "Listing cancelled.", doneBuy: "Purchased.",
     doneCancelStale: "Stale listing cleared.",
     failedTx: "The transaction failed or was rejected.",
+    txUnknown: "Confirmation could not be verified yet. The transaction may still succeed — do not resend. Check it on the explorer:",
     effective: "Effective price (price − deposit)",
     belowDeposit: "Price is below the deposited balance!",
     accountChanged: "The wallet account changed during the flow. Aborting; reload and retry.",
@@ -232,6 +233,7 @@ var STR = {
     doneList: "出品しました。", doneUpdate: "価格を変更しました。", doneCancel: "出品を取り消しました。", doneBuy: "購入しました。",
     doneCancelStale: "古い出品を消しました。",
     failedTx: "取引に失敗したか、拒否されました。",
+    txUnknown: "確定を確認できませんでした。取引が成功する可能性もあるため、再送信しないでください。エクスプローラーで確認してください：",
     effective: "実質価格（価格−預け入れ）",
     belowDeposit: "価格が預け入れ残高を下回っています！",
     accountChanged: "処理の途中でウォレットのアカウントが変わりました。中止します。再読み込みしてやり直してください。",
@@ -266,6 +268,7 @@ var SORT = "alpha";
 var SHOWN = PAGE_SIZE;
 var ACCOUNT = null;
 var BUSY = false;
+var PRICE_DRAFTS = new Map();
 var loadSeq = 0;
 
 function applyLang(){
@@ -375,7 +378,7 @@ function listingExpired(listing){
 function isLiveListing(row, listing){
   return !!(listing && listing.active && listing.price > 0n &&
     !listingExpired(listing) &&
-    listing.seller && row && listing.seller.toLowerCase() === row.owner.toLowerCase() &&
+    listing.seller && row && row.owner && listing.seller.toLowerCase() === row.owner.toLowerCase() &&
     listing.approved === true);
 }
 function expiryText(listing){
@@ -396,7 +399,8 @@ function parseQcaw(text){
   var frac = (parts[1] || "");
   if (frac.length > 18) return null;
   var v = BigInt(parts[0]) * (10n ** 18n) + BigInt((frac + "000000000000000000").slice(0, 18) || "0");
-  return v > 0n ? v : null;
+  if (v <= 0n || v > (2n ** 256n) - 1n) return null;
+  return v;
 }
 function fmtListingPrice(v){
   if (v == null) return "…";
@@ -425,21 +429,42 @@ function rawToInput(v){
 }
 
 // ---- JSON-RPC ----
-function rpcBatch(rpc, calls){
+var RPC_TIMEOUT_MS = 12000;
+function fetchWithTimeout(url, options){
+  var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+  var timer = null;
+  if (ctrl) {
+    options = Object.assign({}, options, { signal: ctrl.signal });
+    timer = setTimeout(function(){ ctrl.abort(); }, RPC_TIMEOUT_MS);
+  }
+  return fetch(url, options).then(function(r){
+    if (timer) clearTimeout(timer);
+    return r;
+  }, function(e){
+    if (timer) clearTimeout(timer);
+    throw e;
+  });
+}
+function rpcBatch(rpc, calls, allowItemErrors){
   var payload = calls.map(function(c, i){
     return { jsonrpc: "2.0", id: i + 1, method: "eth_call", params: [{ to: c.to, data: c.data }, "latest"] };
   });
-  return fetch(rpc, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) })
+  return fetchWithTimeout(rpc, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) })
     .then(function(r){ if (!r.ok) throw new Error("http " + r.status); return r.json(); })
     .then(function(arr){
       if (!Array.isArray(arr)) throw new Error("not a batch response");
       var out = new Array(calls.length);
-      arr.forEach(function(x){ if (x.error) throw new Error("rpc error"); out[x.id - 1] = x.result; });
+      arr.forEach(function(x){
+        if (x.error) {
+          if (!allowItemErrors) throw new Error("rpc error");
+          out[x.id - 1] = null;
+        } else out[x.id - 1] = x.result;
+      });
       return out;
     });
 }
 function rpcSingle(rpc, method, params){
-  return fetch(rpc, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: method, params: params }) })
+  return fetchWithTimeout(rpc, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: method, params: params }) })
     .then(function(r){ if (!r.ok) throw new Error("http " + r.status); return r.json(); })
     .then(function(x){ if (x.error) throw new Error("rpc error"); return x.result; });
 }
@@ -467,9 +492,22 @@ function loadNamesFrom(rpc, seq){
           calls.push({ to: CAWNAME, data: SEL.usernames + word(id - 1) });
           calls.push({ to: CAWNAME, data: SEL.ownerOf + word(id) });
         }
-        return rpcBatch(rpc, calls).then(function(res){
+        return rpcBatch(rpc, calls, true).then(function(res){
           for (var j = 0; j < res.length / 2; j++) {
-            rows[from + j - 1] = { id: from + j, name: decStr(res[2 * j]), owner: decAddr(res[2 * j + 1]) };
+            // Tolerate an individual ownerOf failure (e.g. burned name):
+            // keep the name row with unknown owner instead of failing
+            // the whole directory load.
+            var name = null, owner = null;
+            try { if (res[2 * j]) name = decStr(res[2 * j]); } catch (e) {}
+            try {
+              if (res[2 * j + 1]) {
+                var o = decAddr(res[2 * j + 1]);
+                if (/^0x[0-9a-f]{40}$/.test(o)) owner = o;
+              }
+            } catch (e) {}
+            if (typeof name === "string" && name) {
+              rows[from + j - 1] = { id: from + j, name: name, owner: owner };
+            }
           }
           done += to - from + 1;
           if (seq === loadSeq) $("meta").textContent = S().progress(done, supply);
@@ -478,7 +516,7 @@ function loadNamesFrom(rpc, seq){
       }
       return Promise.all([worker(), worker(), worker(), worker()]).then(function(){
         BLOCK = parseInt(bn, 16);
-        return rows;
+        return rows.filter(function(r){ return !!r; });
       });
     });
   });
@@ -525,11 +563,28 @@ function verifyListingApprovals(){
   });
   return chain;
 }
+function validCachedRow(r){
+  return !!r && typeof r === "object" &&
+    Number.isSafeInteger(r.id) && r.id > 0 &&
+    typeof r.name === "string" && r.name.length > 0 && r.name.length <= 256 &&
+    typeof r.owner === "string" && /^0x[0-9a-fA-F]{40}$/.test(r.owner);
+}
 function readCache(){
   try {
     var c = JSON.parse(lsGet(CACHE_KEY) || "null");
-    if (!c || Date.now() - c.at > CACHE_MS || !Array.isArray(c.rows)) return null;
-    return c;
+    var now = Date.now();
+    if (!c || typeof c.at !== "number" || !isFinite(c.at) ||
+        c.at > now || now - c.at > CACHE_MS ||
+        !Array.isArray(c.rows)) return null;
+    if (c.block != null && !(Number.isSafeInteger(c.block) && c.block >= 0)) return null;
+    var seen = new Set(), rows = [];
+    for (var i = 0; i < c.rows.length; i++) {
+      var r = c.rows[i];
+      if (!validCachedRow(r) || seen.has(r.id)) return null;
+      seen.add(r.id);
+      rows.push({ id: r.id, name: r.name, owner: r.owner.toLowerCase() });
+    }
+    return { at: c.at, block: c.block, rows: rows };
   } catch (e) { return null; }
 }
 function load(force){
@@ -550,7 +605,7 @@ function load(force){
     .then(function(parts){
       if (seq !== loadSeq) return;
       DATA = parts[0];
-      lsSet(CACHE_KEY, JSON.stringify({ at: Date.now(), block: BLOCK, rows: DATA }));
+      lsSet(CACHE_KEY, JSON.stringify({ at: Date.now(), block: BLOCK, rows: DATA.filter(validCachedRow) }));
       return verifyListingApprovals().then(function(){
         if (seq !== loadSeq) return;
         buildChips();
@@ -608,7 +663,7 @@ function filteredRows(){
     if (LENF !== null && lenGroup(r.name) !== LENF) return false;
     if (q && r.name.toLowerCase().indexOf(q) === -1) return false;
     if (SCOPE === "listed" && !isLiveListing(r, listing)) return false;
-    if (SCOPE === "mine" && (!me || r.owner.toLowerCase() !== me)) return false;
+    if (SCOPE === "mine" && (!me || !r.owner || r.owner.toLowerCase() !== me)) return false;
     return true;
   });
   function searchRank(r){
@@ -640,11 +695,13 @@ function filteredRows(){
 }
 function rowHtml(r){
   var s = S();
-  var listing = LISTINGS.get(r.id) || null;
+  var id = Number.isSafeInteger(r.id) && r.id > 0 ? r.id : 0;
+  var owner = typeof r.owner === "string" && /^0x[0-9a-fA-F]{40}$/.test(r.owner) ? r.owner.toLowerCase() : null;
+  var listing = LISTINGS.get(id) || null;
   var me = ACCOUNT ? ACCOUNT.toLowerCase() : null;
-  var mine = !!(me && r.owner.toLowerCase() === me);
+  var mine = !!(me && owner && owner === me);
   var sellerMine = !!(me && listing && listing.seller.toLowerCase() === me);
-  var dep = DEPOSITS.has(r.id) ? DEPOSITS.get(r.id) : null;
+  var dep = DEPOSITS.has(id) ? DEPOSITS.get(id) : null;
   var len = Array.from(r.name).length;
   var live = isLiveListing(r, listing);
   var stale = !!(listing && !live);
@@ -653,35 +710,37 @@ function rowHtml(r){
     if (sellerMine && mine) {
       // Own live listing, or own expired/approval-revoked listing:
       // updatePrice revives it (+30 days); cancel removes it.
-      action = '<div class="actions"><input id="price-' + r.id + '" inputmode="decimal" autocomplete="off" placeholder="' +
-        escapeHtml(s.pricePh) + '" value="' + escapeHtml(rawToInput(listing.price)) + '">' +
-        '<button class="act" data-action="update" data-id="' + r.id + '">' + escapeHtml(s.updatePrice) + '</button>' +
-        '<button class="act" data-action="cancel" data-id="' + r.id + '">' + escapeHtml(s.cancel) + '</button></div>';
+      action = '<div class="actions"><input id="price-' + id + '" data-price-id="' + id + '" inputmode="decimal" autocomplete="off" placeholder="' +
+        escapeHtml(s.pricePh) + '" value="' + escapeHtml(PRICE_DRAFTS.has(id) ? PRICE_DRAFTS.get(id) : rawToInput(listing.price)) + '">' +
+        '<button class="act" data-action="update" data-id="' + id + '">' + escapeHtml(s.updatePrice) + '</button>' +
+        '<button class="act" data-action="cancel" data-id="' + id + '">' + escapeHtml(s.cancel) + '</button></div>';
     } else if (sellerMine && !mine) {
       // Seller transferred the name away: seller can still cancel.
-      action = '<div class="actions"><button class="act" data-action="cancel" data-id="' + r.id + '">' +
+      action = '<div class="actions"><button class="act" data-action="cancel" data-id="' + id + '">' +
         escapeHtml(s.cancel) + '</button></div>';
     } else if (mine && !listing) {
-      action = '<div class="actions"><input id="price-' + r.id + '" inputmode="decimal" autocomplete="off" placeholder="' +
-        escapeHtml(s.pricePh) + '">' +
-        '<button class="act primary" data-action="list" data-id="' + r.id + '">' + escapeHtml(s.list) + '</button></div>';
+      action = '<div class="actions"><input id="price-' + id + '" data-price-id="' + id + '" inputmode="decimal" autocomplete="off" placeholder="' +
+        escapeHtml(s.pricePh) + '" value="' + escapeHtml(PRICE_DRAFTS.get(id) || "") + '">' +
+        '<button class="act primary" data-action="list" data-id="' + id + '">' + escapeHtml(s.list) + '</button></div>';
     } else if (mine && stale) {
       // Current owner clears someone else's stale listing, then can list.
-      action = '<div class="actions"><button class="act" data-action="cancelStale" data-id="' + r.id + '">' +
+      action = '<div class="actions"><button class="act" data-action="cancelStale" data-id="' + id + '">' +
         escapeHtml(s.cancelStale) + '</button></div>';
     } else if (live && !mine) {
-      action = '<div class="actions"><button class="act primary" data-action="buy" data-id="' + r.id + '">' +
+      action = '<div class="actions"><button class="act primary" data-action="buy" data-id="' + id + '">' +
         escapeHtml(s.buy) + '</button></div>';
     } else if (stale) {
       // Permissionless cleanup of expired/stale listings.
-      action = '<div class="actions"><button class="act" data-action="cancelStale" data-id="' + r.id + '">' +
+      action = '<div class="actions"><button class="act" data-action="cancelStale" data-id="' + id + '">' +
         escapeHtml(s.cancelStale) + '</button></div>';
     }
   }
   return '<div class="row"><div class="main">' +
-    '<span class="nm">@' + escapeHtml(r.name) + '</span> <span class="id">#' + r.id + ' · ' + escapeHtml(s.chars(len)) + '</span>' +
-    '<div class="detail">' + escapeHtml(s.owner) + ' <a href="https://scan.qom.network/address/' + escapeHtml(r.owner) +
-      '" target="_blank" rel="noopener">' + escapeHtml(shortAddr(r.owner)) + '</a>' +
+    '<span class="nm">@' + escapeHtml(r.name) + '</span> <span class="id">#' + escapeHtml(String(id)) + ' · ' + escapeHtml(s.chars(len)) + '</span>' +
+    '<div class="detail">' + escapeHtml(s.owner) + ' ' + (owner
+      ? '<a href="https://scan.qom.network/address/' + escapeHtml(owner) +
+        '" target="_blank" rel="noopener">' + escapeHtml(shortAddr(owner)) + '</a>'
+      : '…') +
       (listing ? ' · ' + escapeHtml(s.seller) + ' ' + escapeHtml(shortAddr(listing.seller)) +
         ' · ' + escapeHtml(expiryText(listing)) : '') + '</div>' +
     '<div class="detail">' + escapeHtml(s.deposited) + ': ' + escapeHtml(fmtQcaw(dep)) + ' qCAW</div>' +
@@ -695,7 +754,14 @@ function rowHtml(r){
           : '<div class="notlisted">' + escapeHtml(s.notListed) + '</div>') +
     action + '</div></div>';
 }
+function capturePriceDrafts(){
+  Array.prototype.forEach.call(document.querySelectorAll("[data-price-id]"), function(input){
+    var id = Number(input.getAttribute("data-price-id"));
+    if (Number.isSafeInteger(id) && id > 0) PRICE_DRAFTS.set(id, input.value);
+  });
+}
 function render(){
+  capturePriceDrafts();
   if (!DATA) { $("list").innerHTML = ""; $("more").hidden = true; return; }
   var rows = filteredRows();
   var q = $("q").value.trim();
@@ -851,7 +917,12 @@ function sendTx(to, data){
   });
 }
 function waitReceipt(hash){
-  var tries = 0;
+  var deadline = Date.now() + 180000;
+  function unknown(){
+    var e = new Error("receipt-unknown");
+    e.txHash = hash;
+    return e;
+  }
   function check(){
     return rpcSingle(RPCS[0], "eth_getTransactionReceipt", [hash])
       .catch(function(){ return rpcSingle(RPCS[1], "eth_getTransactionReceipt", [hash]); })
@@ -860,7 +931,12 @@ function waitReceipt(hash){
           if (receipt.status === "0x0") throw new Error("reverted");
           return receipt;
         }
-        if (++tries > 90) throw new Error("timeout");
+        if (Date.now() >= deadline) throw unknown();
+        return new Promise(function(resolve){ setTimeout(resolve, 2000); }).then(check);
+      }, function(e){
+        // RPC trouble while polling does not mean the tx failed.
+        if (e && e.message === "reverted") throw e;
+        if (Date.now() >= deadline) throw unknown();
         return new Promise(function(resolve){ setTimeout(resolve, 2000); }).then(check);
       });
   }
@@ -874,14 +950,16 @@ function freshState(id){
   ]).then(function(res){
     var state = { owner: decAddr(res[0]), deposit: decUint(res[1]), listing: decodeListing(res[2]) };
     state.listing.approved = false;
-    if (!state.listing.active || !state.listing.seller) return state;
+    state.approved = false;
+    var approver = state.listing.active && state.listing.seller ? state.listing.seller : state.owner;
     return callFirst([
       { to: CAWNAME, data: SEL.getApproved + word(id) },
-      { to: CAWNAME, data: SEL.isApprovedForAll + encAddr(state.listing.seller) + encAddr(MARKETPLACE) }
+      { to: CAWNAME, data: SEL.isApprovedForAll + encAddr(approver) + encAddr(MARKETPLACE) }
     ]).then(function(res2){
-      state.listing.approved =
+      state.approved =
         decAddr(res2[0]).toLowerCase() === MARKETPLACE.toLowerCase() ||
         decUint(res2[1]) !== 0n;
+      state.listing.approved = state.approved;
       return state;
     });
   });
@@ -968,15 +1046,22 @@ function doAction(kind, id){
           now.deposit !== fresh.deposit) throw new Error(S().stale);
       if (kind === "list") {
         if (now.owner !== me || l.active) throw new Error(S().stale);
-        return ensureNftApproval(id).then(function(){
-          return sendTx(MARKETPLACE, SEL.list + word(id) + word(price));
-        });
+        return ensureNftApproval(id).then(function(){ return freshState(id); })
+          .then(function(after){
+            if (after.owner !== me || after.listing.active ||
+                after.deposit !== now.deposit || !after.approved) throw new Error(S().stale);
+            return sendTx(MARKETPLACE, SEL.list + word(id) + word(price));
+          });
       }
       if (kind === "update") {
         if (!l.active || l.seller !== me || now.owner !== me) throw new Error(S().stale);
-        return ensureNftApproval(id).then(function(){
-          return sendTx(MARKETPLACE, SEL.updatePrice + word(id) + word(price));
-        });
+        return ensureNftApproval(id).then(function(){ return freshState(id); })
+          .then(function(after){
+            if (!after.listing.active || after.listing.seller !== me ||
+                after.owner !== me || after.deposit !== now.deposit ||
+                !after.approved) throw new Error(S().stale);
+            return sendTx(MARKETPLACE, SEL.updatePrice + word(id) + word(price));
+          });
       }
       if (kind === "cancel") {
         if (!l.active || l.seller !== me) throw new Error(S().stale);
@@ -1000,9 +1085,18 @@ function doAction(kind, id){
       : kind === "cancel" ? S().doneCancel
       : kind === "cancelStale" ? S().doneCancelStale : S().doneBuy;
     setStatus(escapeHtml(done));
+    PRICE_DRAFTS.delete(id);
     DEPOSITS.delete(id);
     return load(true);
   }).catch(function(e){
+    if (e && e.message === "receipt-unknown" && /^0x[0-9a-fA-F]{64}$/.test(e.txHash || "")) {
+      setStatus('<span class="err">' + escapeHtml(S().txUnknown) + '</span> ' +
+        '<a href="https://scan.qom.network/tx/' + escapeHtml(e.txHash) +
+        '" target="_blank" rel="noopener">' + escapeHtml(e.txHash) + '</a>');
+      DEPOSITS.delete(id);
+      load(true);
+      return;
+    }
     setError(e && e.message && e.message !== "reverted" ? e.message : S().failedTx);
   }).then(function(){
     BUSY = false;
@@ -1016,6 +1110,12 @@ $("scope").onchange = function(){ SCOPE = $("scope").value; SHOWN = PAGE_SIZE; r
 $("sort").onchange = function(){ SORT = $("sort").value; SHOWN = PAGE_SIZE; render(); };
 $("reload").onclick = function(){ DEPOSITS.clear(); load(true); };
 $("more").onclick = function(){ SHOWN += PAGE_SIZE; render(); };
+$("list").addEventListener("input", function(e){
+  var input = e.target.closest ? e.target.closest("[data-price-id]") : null;
+  if (!input) return;
+  var id = Number(input.getAttribute("data-price-id"));
+  if (Number.isSafeInteger(id) && id > 0) PRICE_DRAFTS.set(id, input.value);
+});
 $("list").addEventListener("click", function(e){
   var btn = e.target.closest ? e.target.closest("[data-action]") : null;
   if (!btn) return;
