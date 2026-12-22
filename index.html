@@ -117,6 +117,11 @@
 // ---- config ----
 // Set this one constant after the marketplace contract is deployed.
 var MARKETPLACE = "";
+// TODO(audit): set this to the SHA-256 hex (lowercase, no 0x) of the
+// audited marketplace RUNTIME bytecode once the contract is final,
+// together with MARKETPLACE above. Writes fail closed while it is empty
+// or mismatched; reads/directory are unaffected.
+var EXPECTED_MARKETPLACE_RUNTIME_SHA256 = "";
 var MARKETPLACE_DEPLOY_URL = "https://qql1.com/marketplace-deploy/";
 var CAWNAME = "0x864f08Af11F6DC2c0De42562e4664d4f033D393f";
 var QCAW = "0xd2140E16aDf37194036865E90BbCA1139b739d0D";
@@ -132,7 +137,8 @@ var SEL = {
   approve: "0x095ea7b3", getApproved: "0x081812fc", isApprovedForAll: "0xe985e9c5",
   list: "0x50fd7367", cancel: "0x40e58ee5", cancelStale: "0xe333b097",
   updatePrice: "0x82367b2d",
-  buy: "0xd96a094a", buyWithMaxPrice: "0xacf391e8", listingOf: "0xe3404981",
+  buy: "0xd96a094a", buyWithMaxPrice: "0xacf391e8",
+  buyWithMaxPriceAndMinDeposit: "0xdc5d6bcf", listingOf: "0xe3404981",
   listingDetails: "0x3b418004",
   getListings: "0xc4b04518", totalListings: "0xc78b616c", feeBps: "0x24a9d853",
   marketCawName: "0xaaa8bc6e", marketQcaw: "0x5633e9be"
@@ -176,11 +182,14 @@ var STR = {
     doneList: "Listed.", doneUpdate: "Price updated.", doneCancel: "Listing cancelled.", doneBuy: "Purchased.",
     doneCancelStale: "Stale listing cleared.",
     failedTx: "The transaction failed or was rejected.",
-    confirmList: function(name, price, dep){ return "List " + name + " for " + price + " qCAW?\nMarketplace fee: 0. You receive the full price. The listing expires after 30 days.\nDeposited qCAW inside the name (" + dep + " qCAW) will move to the buyer with the NFT."; },
-    confirmUpdate: function(name, price, dep){ return "Update " + name + " to " + price + " qCAW?\nMarketplace fee: 0. This also extends the listing by 30 days.\nDeposited qCAW inside the name (" + dep + " qCAW) will move to the buyer with the NFT."; },
+    effective: "Effective price (price − deposit)",
+    belowDeposit: "Price is below the deposited balance!",
+    accountChanged: "The wallet account changed during the flow. Aborting; reload and retry.",
+    confirmList: function(name, price, dep, eff, below){ return "List " + name + " for exactly " + price + " qCAW?\nMarketplace fee: 0. You receive the full price. The listing expires after 30 days.\nDeposited qCAW inside the name (" + dep + " qCAW) will move to the buyer with the NFT. Effective price (price − deposit): " + eff + " qCAW." + (below ? "\nWARNING: the price is BELOW the deposited balance — the buyer would receive more qCAW than they pay." : "") + "\nDo not deposit qCAW into a listed name: it would go to the buyer, not back to you."; },
+    confirmUpdate: function(name, price, dep, eff, below){ return "Update " + name + " to exactly " + price + " qCAW?\nMarketplace fee: 0. This also extends the listing by 30 days.\nDeposited qCAW inside the name (" + dep + " qCAW) will move to the buyer with the NFT. Effective price (price − deposit): " + eff + " qCAW." + (below ? "\nWARNING: the price is BELOW the deposited balance — the buyer would receive more qCAW than they pay." : "") + "\nDo not deposit qCAW into a listed name: it would go to the buyer, not back to you."; },
     confirmCancel: function(name){ return "Cancel the listing for " + name + "?"; },
     confirmCancelStale: function(name){ return "Clear the stale/expired listing for " + name + "?"; },
-    confirmBuy: function(name, price, dep){ return "Buy " + name + " for " + price + " qCAW?\nMarketplace fee: 0. The seller receives the full price.\nDeposited qCAW inside the name (" + dep + " qCAW) will move to you with the NFT."; },
+    confirmBuy: function(name, price, dep, eff){ return "Buy " + name + " for exactly " + price + " qCAW?\nMarketplace fee: 0. The seller receives the full price.\nDeposited qCAW inside the name (" + dep + " qCAW) will move to you with the NFT. Effective price (price − deposit): " + eff + " qCAW.\nThe purchase aborts if the price rises or the deposit falls below the amount shown."; },
     more: "Show more",
     foot: 'CawName: <code>' + CAWNAME + '</code> · qCAW: <code>' + QCAW + '</code> (QL1, chain ID 766). A name is fixed at mint and never changes; name #N is stored at position N−1 of the contract\u2019s public name list. Developed by the community.'
   },
@@ -217,11 +226,14 @@ var STR = {
     doneList: "出品しました。", doneUpdate: "価格を変更しました。", doneCancel: "出品を取り消しました。", doneBuy: "購入しました。",
     doneCancelStale: "古い出品を消しました。",
     failedTx: "取引に失敗したか、拒否されました。",
-    confirmList: function(name, price, dep){ return name + "を" + price + " qCAWで出品しますか。\n手数料は無料で、売却代金は全額入ります。出品期限は30日です。\n名前の中の預け入れqCAW（" + dep + " qCAW）はNFTと一緒に買い手へ移ります。"; },
-    confirmUpdate: function(name, price, dep){ return name + "の価格を" + price + " qCAWへ変更しますか。\n手数料は無料です。出品期限も30日延長されます。\n名前の中の預け入れqCAW（" + dep + " qCAW）はNFTと一緒に買い手へ移ります。"; },
+    effective: "実質価格（価格−預け入れ）",
+    belowDeposit: "価格が預け入れ残高を下回っています！",
+    accountChanged: "処理の途中でウォレットのアカウントが変わりました。中止します。再読み込みしてやり直してください。",
+    confirmList: function(name, price, dep, eff, below){ return name + "を" + price + " qCAWで出品しますか。\n手数料は無料で、売却代金は全額入ります。出品期限は30日です。\n名前の中の預け入れqCAW（" + dep + " qCAW）はNFTと一緒に買い手へ移ります。実質価格（価格−預け入れ）は" + eff + " qCAWです。" + (below ? "\n警告：価格が預け入れ残高を下回っています。買い手は払う額より多くのqCAWを受け取ります。" : "") + "\n出品中の名前にqCAWを預け入れないでください。その分は買い手へ移ります。"; },
+    confirmUpdate: function(name, price, dep, eff, below){ return name + "の価格を" + price + " qCAWへ変更しますか。\n手数料は無料です。出品期限も30日延長されます。\n名前の中の預け入れqCAW（" + dep + " qCAW）はNFTと一緒に買い手へ移ります。実質価格（価格−預け入れ）は" + eff + " qCAWです。" + (below ? "\n警告：価格が預け入れ残高を下回っています。買い手は払う額より多くのqCAWを受け取ります。" : "") + "\n出品中の名前にqCAWを預け入れないでください。その分は買い手へ移ります。"; },
     confirmCancel: function(name){ return name + "の出品を取り消しますか。"; },
     confirmCancelStale: function(name){ return name + "の期限切れ・無効な出品を消しますか。"; },
-    confirmBuy: function(name, price, dep){ return name + "を" + price + " qCAWで購入しますか。\n手数料は無料で、売却代金は全額、売り手に入ります。\n名前の中の預け入れqCAW（" + dep + " qCAW）はNFTと一緒に移ります。"; },
+    confirmBuy: function(name, price, dep, eff){ return name + "を" + price + " qCAWで購入しますか。\n手数料は無料で、売却代金は全額、売り手に入ります。\n名前の中の預け入れqCAW（" + dep + " qCAW）はNFTと一緒に移ります。実質価格（価格−預け入れ）は" + eff + " qCAWです。\n価格が上がるか、預け入れが表示額を下回ると購入は中止されます。"; },
     more: "もっと見る",
     foot: 'CawName：<code>' + CAWNAME + '</code> · qCAW：<code>' + QCAW + '</code>（QL1、チェーンID 766）。名前は発行時に固定され、変わりません。名前 #N はコントラクトの公開名前リストの N−1 番目に記録されています。コミュニティによる開発です。'
   }
@@ -382,10 +394,12 @@ function parseQcaw(text){
 }
 function fmtListingPrice(v){
   if (v == null) return "…";
-  // Listing-price display shows the integer part only. The exact raw
-  // amount (including any fraction) is kept internally, in the price
-  // input, in confirmations, and in the transaction itself.
-  return (v / (10n ** 18n)).toLocaleString(lang === "ja" ? "ja-JP" : "en-US");
+  // Listing-price display shows the integer part only, plus "+" when a
+  // nonzero fraction exists (so 0.5 shows "0+", never plain "0"). The
+  // exact raw amount is kept internally, in the price input, in the
+  // final confirmation, and in the transaction itself.
+  var whole = (v / (10n ** 18n)).toLocaleString(lang === "ja" ? "ja-JP" : "en-US");
+  return (v % (10n ** 18n)) !== 0n ? whole + "+" : whole;
 }
 function fmtQcaw(v){
   if (v == null) return "…";
@@ -393,6 +407,10 @@ function fmtQcaw(v){
   var frac = (v % (10n ** 18n)).toString().padStart(18, "0").replace(/0+$/, "");
   var wholeText = whole.toLocaleString(lang === "ja" ? "ja-JP" : "en-US");
   return frac ? wholeText + "." + frac : wholeText;
+}
+function fmtSignedQcaw(v){
+  if (v == null) return "…";
+  return v < 0n ? "-" + fmtQcaw(-v) : fmtQcaw(v);
 }
 function rawToInput(v){
   var whole = v / (10n ** 18n);
@@ -587,7 +605,14 @@ function filteredRows(){
     if (SCOPE === "mine" && (!me || r.owner.toLowerCase() !== me)) return false;
     return true;
   });
+  function searchRank(r){
+    if (!q) return 0;
+    var n = r.name.toLowerCase();
+    return n === q ? 0 : (n.indexOf(q) === 0 ? 1 : 2);
+  }
   rows.sort(function(a, b){
+    var rankDiff = searchRank(a) - searchRank(b);
+    if (rankDiff) return rankDiff;
     var la0 = LISTINGS.get(a.id), lb0 = LISTINGS.get(b.id);
     var la = isLiveListing(a, la0) ? la0 : null;
     var lb = isLiveListing(b, lb0) ? lb0 : null;
@@ -654,6 +679,9 @@ function rowHtml(r){
       (listing ? ' · ' + escapeHtml(s.seller) + ' ' + escapeHtml(shortAddr(listing.seller)) +
         ' · ' + escapeHtml(expiryText(listing)) : '') + '</div>' +
     '<div class="detail">' + escapeHtml(s.deposited) + ': ' + escapeHtml(fmtQcaw(dep)) + ' qCAW</div>' +
+    (listing ? '<div class="detail">' + escapeHtml(s.effective) + ': ' +
+      escapeHtml(dep == null ? "…" : fmtSignedQcaw(listing.price - dep)) + ' qCAW' +
+      (dep != null && listing.price < dep ? ' · <b>' + escapeHtml(s.belowDeposit) + '</b>' : '') + '</div>' : '') +
     '</div><div class="side">' +
     (live ? '<div class="price">' + escapeHtml(fmtListingPrice(listing.price)) + ' qCAW</div>'
           : stale ? '<div class="notlisted">' + escapeHtml(s.staleListing) + '<br>' +
@@ -732,8 +760,21 @@ function ensureChain(){
   });
 }
 var marketplaceVerifiedFor = null;
+function sha256Hex(bytes){
+  if (!window.crypto || !crypto.subtle) return Promise.reject(new Error(S().invalidMarketplace));
+  return crypto.subtle.digest("SHA-256", bytes).then(function(buf){
+    return Array.prototype.map.call(new Uint8Array(buf), function(b){
+      return b.toString(16).padStart(2, "0");
+    }).join("");
+  });
+}
 function verifyMarketplace(){
+  // Before any write: fee must be 0, CawName/qCAW constants must match,
+  // and the deployed runtime bytecode SHA-256 must equal the audited
+  // EXPECTED_MARKETPLACE_RUNTIME_SHA256. Fail closed while unset.
   if (marketplaceVerifiedFor === MARKETPLACE.toLowerCase()) return Promise.resolve();
+  var expected = String(EXPECTED_MARKETPLACE_RUNTIME_SHA256 || "").toLowerCase().replace(/^0x/, "");
+  if (!/^[0-9a-f]{64}$/.test(expected)) return Promise.reject(new Error(S().invalidMarketplace));
   return callFirst([
     { to: MARKETPLACE, data: SEL.feeBps },
     { to: MARKETPLACE, data: SEL.marketCawName },
@@ -744,6 +785,16 @@ function verifyMarketplace(){
         decAddr(res[2]).toLowerCase() !== QCAW.toLowerCase()) {
       throw new Error(S().invalidMarketplace);
     }
+    return rpcSingle(RPCS[0], "eth_getCode", [MARKETPLACE, "latest"])
+      .catch(function(){ return rpcSingle(RPCS[1], "eth_getCode", [MARKETPLACE, "latest"]); });
+  }).then(function(code){
+    if (!code || code === "0x") throw new Error(S().invalidMarketplace);
+    var hex = code.replace(/^0x/, "");
+    var bytes = new Uint8Array(hex.length / 2);
+    for (var i = 0; i < bytes.length; i++) bytes[i] = parseInt(hex.substr(i * 2, 2), 16);
+    return sha256Hex(bytes);
+  }).then(function(hash){
+    if (hash !== expected) throw new Error(S().invalidMarketplace);
     marketplaceVerifiedFor = MARKETPLACE.toLowerCase();
   });
 }
@@ -772,12 +823,21 @@ if (window.ethereum && window.ethereum.on) {
   });
   window.ethereum.on("chainChanged", function(){ render(); });
 }
+var FLOW_ACCOUNT = null;
+function assertAccountUnchanged(){
+  return window.ethereum.request({ method: "eth_accounts" }).then(function(accounts){
+    var cur = accounts && accounts[0] ? accounts[0].toLowerCase() : null;
+    if (!FLOW_ACCOUNT || cur !== FLOW_ACCOUNT || ACCOUNT !== FLOW_ACCOUNT) {
+      throw new Error(S().accountChanged);
+    }
+  });
+}
 function sendTx(to, data){
-  return ensureChain().then(function(){
+  return ensureChain().then(assertAccountUnchanged).then(function(){
     setStatus(escapeHtml(S().sending));
     return window.ethereum.request({
       method: "eth_sendTransaction",
-      params: [{ from: ACCOUNT, to: to, data: data }]
+      params: [{ from: FLOW_ACCOUNT, to: to, data: data }]
     });
   }).then(function(hash){
     setStatus(escapeHtml(S().waiting));
@@ -830,7 +890,7 @@ function freshIsStale(state){
 function ensureNftApproval(id){
   return callFirst([
     { to: CAWNAME, data: SEL.getApproved + word(id) },
-    { to: CAWNAME, data: SEL.isApprovedForAll + encAddr(ACCOUNT) + encAddr(MARKETPLACE) }
+    { to: CAWNAME, data: SEL.isApprovedForAll + encAddr(FLOW_ACCOUNT || ACCOUNT) + encAddr(MARKETPLACE) }
   ]).then(function(res){
     var approved = decAddr(res[0]);
     var all = decUint(res[1]) !== 0n;
@@ -841,8 +901,8 @@ function ensureNftApproval(id){
 }
 function ensureQcawApproval(price){
   return callFirst([
-    { to: QCAW, data: SEL.balanceOf + encAddr(ACCOUNT) },
-    { to: QCAW, data: SEL.allowance + encAddr(ACCOUNT) + encAddr(MARKETPLACE) }
+    { to: QCAW, data: SEL.balanceOf + encAddr(FLOW_ACCOUNT || ACCOUNT) },
+    { to: QCAW, data: SEL.allowance + encAddr(FLOW_ACCOUNT || ACCOUNT) + encAddr(MARKETPLACE) }
   ]).then(function(res){
     if (decUint(res[0]) < price) throw new Error(S().notEnough);
     if (decUint(res[1]) === price) return;
@@ -863,9 +923,16 @@ function doAction(kind, id){
   BUSY = true;
   render();
   var connect = ACCOUNT ? ensureChain() : connectWallet();
-  connect.then(function(){ return verifyMarketplace(); })
+  connect.then(function(){
+      return window.ethereum.request({ method: "eth_accounts" });
+    }).then(function(accounts){
+      ACCOUNT = accounts && accounts[0] ? accounts[0].toLowerCase() : null;
+      if (!ACCOUNT) throw new Error(S().needWallet);
+      FLOW_ACCOUNT = ACCOUNT;
+      updateWalletBtn();
+    }).then(function(){ return verifyMarketplace(); })
     .then(function(){ return freshState(id); }).then(function(fresh){
-    var me = ACCOUNT.toLowerCase();
+    var me = FLOW_ACCOUNT;
     var listing = fresh.listing;
     if (kind === "list" && (fresh.owner !== me || listing.active)) throw new Error(S().stale);
     if (kind === "update" &&
@@ -879,15 +946,20 @@ function doAction(kind, id){
       price = listing.price;
     }
     var depText = fmtQcaw(fresh.deposit);
-    var priceText = fmtQcaw(price == null ? listing.price : price);
-    var msg = kind === "list" ? S().confirmList("@" + row.name, priceText, depText)
-      : kind === "update" ? S().confirmUpdate("@" + row.name, priceText, depText)
+    var exactPrice = price == null ? listing.price : price;
+    var priceText = fmtQcaw(exactPrice);
+    var effText = fmtSignedQcaw(exactPrice - fresh.deposit);
+    var below = exactPrice < fresh.deposit;
+    var msg = kind === "list" ? S().confirmList("@" + row.name, priceText, depText, effText, below)
+      : kind === "update" ? S().confirmUpdate("@" + row.name, priceText, depText, effText, below)
       : kind === "cancel" ? S().confirmCancel("@" + row.name)
       : kind === "cancelStale" ? S().confirmCancelStale("@" + row.name)
-      : S().confirmBuy("@" + row.name, priceText, depText);
+      : S().confirmBuy("@" + row.name, priceText, depText, effText);
     if (!window.confirm(msg)) return null;
     return freshState(id).then(function(now){
       var l = now.listing;
+      if ((kind === "list" || kind === "update" || kind === "buy") &&
+          now.deposit !== fresh.deposit) throw new Error(S().stale);
       if (kind === "list") {
         if (now.owner !== me || l.active) throw new Error(S().stale);
         return ensureNftApproval(id).then(function(){
@@ -909,8 +981,10 @@ function doAction(kind, id){
         return sendTx(MARKETPLACE, SEL.cancelStale + word(id));
       }
       if (!freshIsLive(now) || l.seller === me || l.price !== price) throw new Error(S().stale);
+      var minDeposit = now.deposit;
       return ensureQcawApproval(price).then(function(){
-        return sendTx(MARKETPLACE, SEL.buyWithMaxPrice + word(id) + word(price));
+        return sendTx(MARKETPLACE,
+          SEL.buyWithMaxPriceAndMinDeposit + word(id) + word(price) + word(minDeposit));
       });
     });
   }).then(function(receipt){
@@ -926,6 +1000,7 @@ function doAction(kind, id){
     setError(e && e.message && e.message !== "reverted" ? e.message : S().failedTx);
   }).then(function(){
     BUSY = false;
+    FLOW_ACCOUNT = null;
     render();
   });
 }
