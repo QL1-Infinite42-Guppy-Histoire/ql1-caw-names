@@ -146,7 +146,7 @@ var STR = {
   en: {
     title: "CAW Name Marketplace — QL1",
     sub: "Every CAW name minted on QL1, read directly from the CawName contract. Search, filter by length, and trade names for qCAW with no marketplace fee.",
-    note: "The seller receives the full price. Deposited qCAW inside a name moves to the buyer with the NFT.",
+    note: "The seller receives the full price. Prices are whole qCAW only (no decimals). Deposited qCAW inside a name moves to the buyer with the NFT.",
     pending: "<b>Marketplace contract deployment pending.</b> Search and the directory work now, but listing and buying are not available yet. ",
     deploy: "Deploy the marketplace contract",
     searchPh: "Search names…", reload: "Reload", loading: "Reading from the contract…",
@@ -163,11 +163,11 @@ var STR = {
     cancelStale: "Clear stale listing", staleListing: "Stale / expired listing",
     expires: function(t){ return "expires " + t; }, expired: "expired",
     invalidMarketplace: "The configured marketplace contract does not match the expected fee-free CawName/qCAW contract. Aborting.",
-    pricePh: "Price in qCAW", connect: "Connect wallet", connected: "Connected",
+    pricePh: "Whole qCAW price", connect: "Connect wallet", connected: "Connected",
     noWallet: "No injected wallet was found. Open this page in a wallet browser.",
     wrongChain: "Switch your wallet to QL1 (chain ID 766).",
     needWallet: "Connect your wallet first.",
-    badPrice: "Enter a price greater than zero.",
+    badPrice: "Enter a whole-number qCAW price greater than zero. Decimal prices are not allowed.",
     stale: "The listing or owner changed. Reload and check again.",
     notEnough: "Your qCAW balance is below the price.",
     approveNft: "Approve the marketplace for this name in your wallet…",
@@ -187,7 +187,7 @@ var STR = {
   ja: {
     title: "CAW 名前マーケットプレイス（QL1版）",
     sub: "QL1で発行されたCAWの名前の全一覧です。CawNameコントラクトから直接読み取り、検索・文字数での絞り込み・手数料無料のqCAW売買ができます。",
-    note: "売却代金は全額、売り手に入ります。名前の中に預けられたqCAWは、NFTと一緒に買い手へ移ります。",
+    note: "売却代金は全額、売り手に入ります。価格は整数qCAWのみで、小数点以下の価格設定はできません。名前の中に預けられたqCAWは、NFTと一緒に買い手へ移ります。",
     pending: "<b>マーケットプレイス契約はデプロイ待ちです。</b>検索と名前一覧は使えますが、出品と購入はまだできません。",
     deploy: "マーケットプレイス契約をデプロイ",
     searchPh: "名前を検索…", reload: "再読み込み", loading: "コントラクトから読み取り中…",
@@ -204,11 +204,11 @@ var STR = {
     cancelStale: "古い出品を消す", staleListing: "期限切れ・無効な出品",
     expires: function(t){ return "期限 " + t; }, expired: "期限切れ",
     invalidMarketplace: "設定されたマーケットプレイス契約が、想定する手数料無料のCawName／qCAW契約と一致しません。中止します。",
-    pricePh: "価格（qCAW）", connect: "ウォレット接続", connected: "接続済み",
+    pricePh: "整数qCAW価格", connect: "ウォレット接続", connected: "接続済み",
     noWallet: "ウォレットが見つかりません。ウォレットのブラウザで開いてください。",
     wrongChain: "ウォレットをQL1（チェーンID 766）へ切り替えてください。",
     needWallet: "先にウォレットを接続してください。",
-    badPrice: "0より大きい価格を入れてください。",
+    badPrice: "0より大きい整数qCAW価格を入れてください。小数点以下の価格設定はできません。",
     stale: "出品状態または所有者が変わりました。再読み込みして確認してください。",
     notEnough: "qCAW残高が価格に足りません。",
     approveNft: "ウォレットで、この名前に対するマーケットプレイスの承認をしてください…",
@@ -369,15 +369,17 @@ function expiryText(listing){
 }
 function parseQcaw(text){
   var raw = String(text || "").trim();
-  // Plain decimal, or correctly grouped thousands (1,234,567.89).
-  // Malformed grouping such as 1,2,3 is rejected.
-  if (!/^(\d+|\d{1,3}(,\d{3})+)(\.\d+)?$/.test(raw)) return null;
-  var t = raw.replace(/,/g, "");
-  var parts = t.split(".");
-  var frac = (parts[1] || "");
-  if (frac.length > 18) return null;
-  var v = BigInt(parts[0]) * (10n ** 18n) + BigInt((frac + "000000000000000000").slice(0, 18) || "0");
+  // Whole qCAW only: plain integer, or correctly grouped thousands
+  // (1,234,567). Decimal points/fractions and malformed grouping such
+  // as 1,2,3 are rejected. The contract also enforces price % 1e18 == 0.
+  if (!/^(\d+|\d{1,3}(,\d{3})+)$/.test(raw)) return null;
+  var v = BigInt(raw.replace(/,/g, "")) * (10n ** 18n);
   return v > 0n ? v : null;
+}
+function fmtListingPrice(v){
+  if (v == null) return "…";
+  // Listing prices are whole qCAW by contract rule; display as integer.
+  return (v / (10n ** 18n)).toLocaleString(lang === "ja" ? "ja-JP" : "en-US");
 }
 function fmtQcaw(v){
   if (v == null) return "…";
@@ -387,9 +389,7 @@ function fmtQcaw(v){
   return frac ? wholeText + "." + frac : wholeText;
 }
 function rawToInput(v){
-  var whole = v / (10n ** 18n);
-  var frac = (v % (10n ** 18n)).toString().padStart(18, "0").replace(/0+$/, "");
-  return frac ? whole.toString() + "." + frac : whole.toString();
+  return (v / (10n ** 18n)).toString();
 }
 
 // ---- JSON-RPC ----
@@ -614,7 +614,7 @@ function rowHtml(r){
     if (sellerMine && mine) {
       // Own live listing, or own expired/approval-revoked listing:
       // updatePrice revives it (+30 days); cancel removes it.
-      action = '<div class="actions"><input id="price-' + r.id + '" inputmode="decimal" autocomplete="off" placeholder="' +
+      action = '<div class="actions"><input id="price-' + r.id + '" inputmode="numeric" pattern="[0-9,]*" autocomplete="off" placeholder="' +
         escapeHtml(s.pricePh) + '" value="' + escapeHtml(rawToInput(listing.price)) + '">' +
         '<button class="act" data-action="update" data-id="' + r.id + '">' + escapeHtml(s.updatePrice) + '</button>' +
         '<button class="act" data-action="cancel" data-id="' + r.id + '">' + escapeHtml(s.cancel) + '</button></div>';
@@ -623,7 +623,7 @@ function rowHtml(r){
       action = '<div class="actions"><button class="act" data-action="cancel" data-id="' + r.id + '">' +
         escapeHtml(s.cancel) + '</button></div>';
     } else if (mine && !listing) {
-      action = '<div class="actions"><input id="price-' + r.id + '" inputmode="decimal" autocomplete="off" placeholder="' +
+      action = '<div class="actions"><input id="price-' + r.id + '" inputmode="numeric" pattern="[0-9,]*" autocomplete="off" placeholder="' +
         escapeHtml(s.pricePh) + '">' +
         '<button class="act primary" data-action="list" data-id="' + r.id + '">' + escapeHtml(s.list) + '</button></div>';
     } else if (mine && stale) {
@@ -647,9 +647,9 @@ function rowHtml(r){
         ' · ' + escapeHtml(expiryText(listing)) : '') + '</div>' +
     '<div class="detail">' + escapeHtml(s.deposited) + ': ' + escapeHtml(fmtQcaw(dep)) + ' qCAW</div>' +
     '</div><div class="side">' +
-    (live ? '<div class="price">' + escapeHtml(fmtQcaw(listing.price)) + ' qCAW</div>'
+    (live ? '<div class="price">' + escapeHtml(fmtListingPrice(listing.price)) + ' qCAW</div>'
           : stale ? '<div class="notlisted">' + escapeHtml(s.staleListing) + '<br>' +
-              escapeHtml(fmtQcaw(listing.price)) + ' qCAW</div>'
+              escapeHtml(fmtListingPrice(listing.price)) + ' qCAW</div>'
           : '<div class="notlisted">' + escapeHtml(s.notListed) + '</div>') +
     action + '</div></div>';
 }
@@ -871,7 +871,7 @@ function doAction(kind, id){
       price = listing.price;
     }
     var depText = fmtQcaw(fresh.deposit);
-    var priceText = fmtQcaw(price == null ? listing.price : price);
+    var priceText = fmtListingPrice(price == null ? listing.price : price);
     var msg = kind === "list" ? S().confirmList("@" + row.name, priceText, depText)
       : kind === "update" ? S().confirmUpdate("@" + row.name, priceText, depText)
       : kind === "cancel" ? S().confirmCancel("@" + row.name)
