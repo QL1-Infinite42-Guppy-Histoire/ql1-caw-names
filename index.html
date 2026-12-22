@@ -117,11 +117,11 @@
 // ---- config ----
 // Set this one constant after the marketplace contract is deployed.
 var MARKETPLACE = "";
-// TODO(audit): set this to the SHA-256 hex (lowercase, no 0x) of the
-// audited marketplace RUNTIME bytecode once the contract is final,
-// together with MARKETPLACE above. Writes fail closed while it is empty
-// or mismatched; reads/directory are unaffected.
-var EXPECTED_MARKETPLACE_RUNTIME_SHA256 = "";
+// SHA-256 hex (lowercase, no 0x) of the audited marketplace RUNTIME
+// bytecode (7,531 bytes, contract commit 487a370). Writes fail closed
+// while MARKETPLACE above is empty or the deployed code hash mismatches;
+// reads/directory are unaffected.
+var EXPECTED_MARKETPLACE_RUNTIME_SHA256 = "e1fdb2d855c5cbc69b5415137138dd2807b636a29115c157eadf5bed5a4f0d04";
 var MARKETPLACE_DEPLOY_URL = "https://qql1.com/marketplace-deploy/";
 var CAWNAME = "0x864f08Af11F6DC2c0De42562e4664d4f033D393f";
 var QCAW = "0xd2140E16aDf37194036865E90BbCA1139b739d0D";
